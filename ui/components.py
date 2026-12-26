@@ -1,4 +1,4 @@
-"""רכיבי תצוגה משותפים: עיצוב RTL, תגי ודאות, חיווי הפסד/איזון/רווח וכרטיסי מדדים.
+"""רכיבי תצוגה משותפים: עיצוב RTL, תגי ודאות, וכרטיסי מדדים.
 הצבעים לפי מערכת העיצוב ב-Stitch (SmartBasket AI)."""
 from __future__ import annotations
 
@@ -8,13 +8,15 @@ from typing import Optional
 
 import streamlit as st
 
-from core.calculations import STATUS_BREAK_EVEN, STATUS_LOSS, STATUS_PROFIT, round2
+from core.calculations import round2
 from core.models import TAG_DEMO, TAG_ENTERED, TAG_ESTIMATE
 
 PRIMARY = "#2c6a53"
 LOSS = "#a83836"
 AMBER = "#b26a00"
 OUTLINE = "#737d77"
+YELLOW = "#f2c200"  # פס האיזון במד; לטקסט משתמשים ב-AMBER, כי צהוב על לבן לא קריא
+INK = "#2b3530"
 
 CSS = """
 <style>
@@ -28,7 +30,11 @@ html, body, .stApp, [class*="css"] { font-family: 'Rubik', sans-serif; }
 .sb-card .lbl { color:#57615c; font-size:0.9rem; }
 .sb-card .val { font-size:1.7rem; font-weight:700; margin-top:2px; }
 .sb-card .sub { color:#57615c; font-size:0.8rem; }
-.sb-status { border-radius:8px; padding:14px 16px; font-size:1.2rem; font-weight:700; text-align:right; }
+.sb-gauge { max-width:360px; margin:0 auto; background:#fff; border:1px solid #dbe5de; border-radius:8px; padding:14px 16px; text-align:center; }
+.sb-gauge img { display:block; width:100%; }
+.sb-gauge .ends { display:flex; flex-direction:row-reverse; justify-content:space-between; color:#57615c; font-size:0.85rem; }
+.sb-gauge .amount { font-size:1.2rem; font-weight:700; margin-top:6px; }
+.sb-gauge .note { color:#57615c; font-size:0.75rem; }
 .sb-chip { display:inline-block; font-size:0.75rem; padding:1px 8px; border-radius:10px; margin-inline-start:6px; }
 .chip-entered { background:#57615c; color:#fff; border:1px solid #57615c; }
 .chip-estimate { color:#b26a00; border:1px solid #b26a00; background:#fff; }
@@ -64,14 +70,3 @@ def card(label: str, value: str, sub: str = "", color: Optional[str] = None) -> 
     sub_html = f'<div class="sub">{html.escape(sub)}</div>' if sub else ""
     return (f'<div class="sb-card"><div class="lbl">{html.escape(label)}</div>'
             f'<div class="val"{style}>{html.escape(value)}</div>{sub_html}</div>')
-
-
-def status_box(status: str) -> str:
-    """חיווי עם אייקון וטקסט (לא רק צבע)."""
-    icon, color, bg = {
-        STATUS_PROFIT: ("✔", PRIMARY, "#e5f4ec"),
-        STATUS_BREAK_EVEN: ("●", AMBER, "#fff3d6"),
-        STATUS_LOSS: ("▲", LOSS, "#fde8e7"),
-    }[status]
-    return (f'<div class="sb-status" style="color:{color};background:{bg};border:1px solid {color}">'
-            f'{icon} מצב הסל: {status}</div>')
