@@ -42,6 +42,21 @@ def _profit_breakdown(base) -> None:
     )
 
 
+def _profit_words(x: Decimal) -> str:
+    """רווח או הפסד במילים; סימן מינוס מוצג הפוך בטקסט מימין לשמאל."""
+    return f"{'הפסד' if round2(x) < 0 else 'רווח'} של {ui.money(abs(x))}"
+
+
+def chart_summary(base, alt) -> str:
+    """חלופה טקסטואלית לגרף "לפני ואחרי": אותם ערכים שהגרף מציג."""
+    parts = [f"{label}: בבסיס {ui.money(b)}, בחלופה {ui.money(a)}"
+             for label, b, a in (("הכנסות", base.revenue, alt.revenue),
+                                 ("עלות מתואמת לפחת", base.cost, alt.cost),
+                                 ("עמלה", base.fee, alt.fee))]
+    parts.append(f"תוצאה תרומתית משוערת: בבסיס {_profit_words(base.profit)}, בחלופה {_profit_words(alt.profit)}")
+    return "**תיאור הגרף במילים:** " + ". ".join(parts) + "."
+
+
 def render(basket: Basket, errors: list[str]) -> None:
     st.header("תוצאות וסימולציה")
     if errors:
@@ -132,5 +147,6 @@ def render(basket: Basket, errors: list[str]) -> None:
                       plot_bgcolor="#ffffff", paper_bgcolor="rgba(0,0,0,0)", legend=dict(orientation="h"),
                       margin=dict(t=60, b=20))
     st.plotly_chart(fig, width="stretch")
+    st.markdown(chart_summary(base, alt))
 
     st.session_state["scenario_payload"] = build_payload(basket, alt_basket, base, alt, change_text)

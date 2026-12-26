@@ -5,6 +5,7 @@ from ui import accessibility, ai_tab, build_basket, components, home, results
 
 st.set_page_config(page_title="SmartBasket AI", page_icon="🧺", layout="wide")
 components.inject_css()
+components.set_page_language()
 
 tab_home, tab_build, tab_results, tab_ai, tab_access = st.tabs(
     ["דף ראשי", "בניית סל", "תוצאות וסימולציה", "הסבר AI", "הצהרת נגישות"]
