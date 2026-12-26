@@ -45,6 +45,11 @@ def basket_cost(items: list[BasketItem]) -> Decimal:
     return sum((effective_unit_cost(i.buy_price, i.spoilage) * i.qty for i in items), ZERO)
 
 
+def naive_cost(items: list[BasketItem]) -> Decimal:
+    """עלות קנייה גולמית Σ C·q, לפני התאמה לפחת. משמשת רק לפירוק התוצאה."""
+    return sum((i.buy_price * i.qty for i in items), ZERO)
+
+
 def fee(rev: Decimal, terms: PaymentTerms) -> Decimal:
     if terms.method == CREDIT:
         return rev * terms.rate + terms.fixed
@@ -86,6 +91,9 @@ class BasketResult:
     break_even: Decimal
     margin: Optional[Decimal]
     status: str
+    # פירוק התוצאה (לא נוסחאות רווח חדשות): profit = naive_profit - spoilage_loss - fee
+    naive_profit: Decimal  # R - Σ C·q : רווח לפני פחת ועמלות, אינו רווח נקי
+    spoilage_loss: Decimal  # K - Σ C·q : חלק מהעלות K שנובע מפחת (כבר כלול ב-cost)
 
 
 def compute(basket: Basket) -> BasketResult:
@@ -97,4 +105,9 @@ def compute(basket: Basket) -> BasketResult:
     k = basket_cost(basket.items)
     f = fee(r, basket.terms)
     p = contribution(r, k, f)
-    return BasketResult(r, k, f, p, break_even(k, basket.terms), margin_pct(p, r), status(p))
+    n = naive_cost(basket.items)
+    return BasketResult(
+        r, k, f, p, break_even(k, basket.terms), margin_pct(p, r), status(p),
+        naive_profit=r - n,
+        spoilage_loss=k - n,
+    )
