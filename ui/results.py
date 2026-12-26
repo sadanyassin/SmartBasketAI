@@ -19,6 +19,28 @@ def _pct(x: Optional[Decimal]) -> str:
     return "אין הכנסות" if x is None else f"{round2(x * 100):.2f}%"
 
 
+def _profit_breakdown(base) -> None:
+    """אזור "איך מתקבל הרווח?": תצוגה בלבד של ערכים שכבר חושבו ב-BasketResult, בלי חישוב חדש."""
+    st.subheader("איך מתקבל הרווח?")
+    # הכיוון מסומן במילים ("פחות"/"שווה") ולא בסימן מינוס, שמוצג הפוך בתא RTL
+    fee_label = "פחות: עמלת אשראי" if base.fee > 0 else "פחות: עמלת אשראי (מזומן: אין עמלה)"
+    fee_row = f"| {fee_label} | {ui.money(base.fee)} |\n"
+    st.markdown(
+        "| שלב | סכום |\n"
+        "|---|---|\n"
+        f"| רווח לפני פחת ועמלות (אינו רווח נקי) | {ui.money(base.naive_profit)} |\n"
+        f"| פחות: תוספת עלות עקב פחת (משוערת) | {ui.money(base.spoilage_loss)} |\n"
+        + fee_row
+        + f"| **שווה: רווח תרומתי משוער** | **{ui.money(base.profit)}** |"
+    )
+    st.caption(
+        "הפחת כבר כלול ב\"עלות מתואמת לפחת\" שלמעלה ואינו נגרע פעם נוספת. "
+        "השורה \"תוספת עלות עקב פחת\" רק מראה כמה מהעלות נובע מהפחת. "
+        "הסכומים מעוגלים להצגה, ולכן ייתכן הפרש של אגורה בסיכום. "
+        "הרווח התרומתי אינו כולל שכירות, שכר ומסים."
+    )
+
+
 def render(basket: Basket, errors: list[str]) -> None:
     st.header("תוצאות וסימולציה")
     if errors:
@@ -44,6 +66,8 @@ def render(basket: Basket, errors: list[str]) -> None:
                   unsafe_allow_html=True)
     fee_sub = "אשראי: אחוז מההכנסות + עמלה קבועה פעם אחת" if basket.terms.method == CREDIT else "מזומן: אין עמלה"
     c[2].markdown(ui.card("עמלת אשראי", ui.money(base.fee), fee_sub), unsafe_allow_html=True)
+
+    _profit_breakdown(base)
 
     with st.expander("פירוט המוצרים ורמת הוודאות של כל נתון"):
         rows = []
