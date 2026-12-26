@@ -1,20 +1,18 @@
 {
-  "_note": "נתונים מדומים לצורך הדגמה בלבד, לא מחירי שוק. המוצרים ומחירי המכירה לקוחים מעיצוב המסך (design/add_product_modal). מחיר קנייה ידוע רק לשלושת מוצרי דוגמת ה-PRD; לשאר הוא null ויחושב כאומדן (75% ממחיר המכירה).",
+  "_note": "נתונים מדומים לצורך הדגמה בלבד, לא מחירי שוק. המוצרים ומחירי המכירה לקוחים מעיצוב המסך (design/add_product_modal). מחיר קנייה ידוע רק לשלושת מוצרי דוגמת ה-PRD; לשאר הוא null ויחושב כאומדן (75% ממחיר המכירה). weight_kg הוא משקל האריזה בק\"ג: הערכה לצורך הדגמה כשהמשקל לא מופיע בשם המוצר. barcode הוא ברקוד EAN-13 מדומה (קידומת 20, לשימוש פנימי בחנות), לא הברקוד של המוצר האמיתי.",
   "mock": true,
   "products": [
-    {"name": "לחם אחיד כהה", "category": "יבש", "sell_price": 7.00, "buy_price": 5.00},
-    {"name": "פסטה 500 גרם", "category": "יבש", "sell_price": 5.90, "buy_price": null},
-    {"name": "אורז 1 ק\"ג", "category": "יבש", "sell_price": 9.90, "buy_price": null},
-    {"name": "סוכר 1 ק\"ג", "category": "יבש", "sell_price": 6.50, "buy_price": null},
-
-    {"name": "חלב 3% קרטון", "category": "חלב-מקורר", "sell_price": 7.20, "buy_price": 5.40},
-    {"name": "גבינה לבנה 250 גרם", "category": "חלב-מקורר", "sell_price": 6.90, "buy_price": null},
-    {"name": "יוגורט טבעי", "category": "חלב-מקורר", "sell_price": 4.50, "buy_price": null},
-    {"name": "ביצים L תבנית 12", "category": "חלב-מקורר", "sell_price": 14.90, "buy_price": null},
-
-    {"name": "עגבניות חממה 1 ק\"ג", "category": "ירקות-פירות", "sell_price": 9.00, "buy_price": 6.40},
-    {"name": "בננות 1 ק\"ג", "category": "ירקות-פירות", "sell_price": 8.90, "buy_price": null},
-    {"name": "מלפפונים 1 ק\"ג", "category": "ירקות-פירות", "sell_price": 7.50, "buy_price": null},
-    {"name": "תפוחים 1 ק\"ג", "category": "ירקות-פירות", "sell_price": 10.90, "buy_price": null}
+    {"barcode": "2000000000015", "name": "לחם אחיד כהה", "category": "יבש", "weight_kg": 0.75, "sell_price": 7.0, "buy_price": 5.0},
+    {"barcode": "2000000000022", "name": "פסטה 0.5 ק\"ג", "category": "יבש", "weight_kg": 0.5, "sell_price": 5.9, "buy_price": null},
+    {"barcode": "2000000000039", "name": "אורז 1 ק\"ג", "category": "יבש", "weight_kg": 1, "sell_price": 9.9, "buy_price": null},
+    {"barcode": "2000000000046", "name": "סוכר 1 ק\"ג", "category": "יבש", "weight_kg": 1, "sell_price": 6.5, "buy_price": null},
+    {"barcode": "2000000000053", "name": "חלב 3% קרטון", "category": "חלב-מקורר", "weight_kg": 1.03, "sell_price": 7.2, "buy_price": 5.4},
+    {"barcode": "2000000000060", "name": "גבינה לבנה 0.25 ק\"ג", "category": "חלב-מקורר", "weight_kg": 0.25, "sell_price": 6.9, "buy_price": null},
+    {"barcode": "2000000000077", "name": "יוגורט טבעי", "category": "חלב-מקורר", "weight_kg": 0.2, "sell_price": 4.5, "buy_price": null},
+    {"barcode": "2000000000084", "name": "ביצים L תבנית 12", "category": "חלב-מקורר", "weight_kg": 0.78, "sell_price": 14.9, "buy_price": null},
+    {"barcode": "2000000000091", "name": "עגבניות חממה 1 ק\"ג", "category": "ירקות-פירות", "weight_kg": 1, "sell_price": 9.0, "buy_price": 6.4},
+    {"barcode": "2000000000107", "name": "בננות 1 ק\"ג", "category": "ירקות-פירות", "weight_kg": 1, "sell_price": 8.9, "buy_price": null},
+    {"barcode": "2000000000114", "name": "מלפפונים 1 ק\"ג", "category": "ירקות-פירות", "weight_kg": 1, "sell_price": 7.5, "buy_price": null},
+    {"barcode": "2000000000121", "name": "תפוחים 1 ק\"ג", "category": "ירקות-פירות", "weight_kg": 1, "sell_price": 10.9, "buy_price": null}
   ]
 }

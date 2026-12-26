@@ -42,7 +42,7 @@ def test_catalog_builds_prd_basket_in_three_lines():
 
 
 def test_catalog_missing_buy_price_is_estimated():
-    res = calculate_basket([find_product("פסטה 500 גרם")], CARD)
+    res = calculate_basket([find_product("פסטה 0.5 ק\"ג")], CARD)
     assert res.items[0].buy_price_estimated
     assert res.items[0].buy_price == pytest.approx(5.90 * 0.75)
 
@@ -73,7 +73,7 @@ def test_supplier_increase_does_not_change_original():
 
 
 def test_supplier_increase_applies_to_estimated_price():
-    alt = supplier_increase([find_product("פסטה 500 גרם")])
+    alt = supplier_increase([find_product("פסטה 0.5 ק\"ג")])
     assert alt[0].buy_price == pytest.approx(5.90 * 0.75 * 1.05)
 
 

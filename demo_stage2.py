@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from smartbasket import PaymentSettings, calculate_basket, compare_scenarios, money
+from smartbasket.barcode import ean13_svg
 from smartbasket.catalog import load_products
 from smartbasket.presets import card_plan_change, dairy_increase, supplier_increase
 
@@ -25,19 +26,23 @@ PRD_QTY = {"לחם אחיד כהה": 1, "חלב 3% קרטון": 2, "עגבניו
 
 # ---------- בחירת סל ----------
 st.subheader("1. בחירת סל מהמאגר")
-st.write("הכמויות מתחילות מסל הדוגמה של ה-PRD. כמות 0 = המוצר לא בסל.")
+st.write("הכמויות מתחילות מסל הדוגמה של ה-PRD. כמות 0 = המוצר לא בסל. "
+         "הכמות היא מספר האריזות, והמחיר הוא לאריזה. המשקלים והברקודים מדומים.")
 table = pd.DataFrame(
     {
         "מוצר": [p.name for p in catalog],
+        "כמות": [float(PRD_QTY.get(p.name, 0)) for p in catalog],
+        "ברקוד": [p.barcode for p in catalog],
         "קטגוריה": [p.category for p in catalog],
+        "משקל (ק\"ג)": [p.weight_kg for p in catalog],
+        "מחיר לק\"ג": [money(p.price_per_kg) for p in catalog],
         "מחיר מכירה": [p.sell_price for p in catalog],
         "מחיר קנייה": [p.buy_price for p in catalog],
-        "כמות": [float(PRD_QTY.get(p.name, 0)) for p in catalog],
     }
 )
 edited = st.data_editor(
     table,
-    disabled=["מוצר", "קטגוריה", "מחיר מכירה", "מחיר קנייה"],
+    disabled=[c for c in table.columns if c != "כמות"],
     column_config={"כמות": st.column_config.NumberColumn(min_value=0.0, step=1.0)},
     hide_index=True,
     use_container_width=True,
@@ -47,6 +52,11 @@ for product, qty in zip(catalog, edited["כמות"]):
     if qty and qty > 0:
         product.quantity = float(qty)
         basket.append(product)
+
+with st.expander("ברקודים של כל המוצרים"):
+    for start in range(0, len(catalog), 4):
+        for col, p in zip(st.columns(4), catalog[start:start + 4]):
+            col.image(ean13_svg(p.barcode), caption=p.name if "ק\"ג" in p.name else f"{p.name} · {p.weight_kg:g} ק\"ג")
 
 # ---------- תשלום ----------
 st.subheader("2. אמצעי תשלום")
