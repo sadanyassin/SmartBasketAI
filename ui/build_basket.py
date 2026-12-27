@@ -99,8 +99,20 @@ class GuardedAction:
             st.success(done[1])
 
 
-# אותו אישור משמש את כפתור ההדגמה בלשונית זו ובדף הבית
+# אותו אישור משמש את כפתור ההדגמה בלשונית זו, בדף הבית ובמצבי הריק
 LOAD_DEMO_WARNING = "יש כבר מוצרים בסל. טעינת סל ההדגמה תחליף אותם, ואי אפשר יהיה לשחזר. להמשיך?"
+
+START_HINT = ("**איך מתחילים?** בוחרים מוצרים מהקטלוג בתיבת הבחירה ולוחצים \"הוספה לסל\", "
+              "או לוחצים \"טעינת סל הדגמה\" כדי לראות דוגמה מוכנה. אפשר גם להוסיף שורה ידנית בטבלה.")
+
+
+def empty_state(key_prefix: str, title: str, text: str) -> None:
+    """הודעה ידידותית כשאין סל בכלל, עם כפתור לסל הדגמה.
+
+    כשאין סל אין מה לדרוס, ולכן הכפתור טוען את סל ההדגמה מיד, והמסך מתעדכן באותה לחיצה."""
+    st.info(f"**{title}**\n\n{text}")
+    GuardedAction(f"{key_prefix}_demo", "נסו עם סל הדגמה", load_demo_basket, LOAD_DEMO_WARNING,
+                  "כן, להחליף בסל ההדגמה").button(type="primary")
 
 
 def _add_rows(new_df: pd.DataFrame) -> None:
@@ -130,6 +142,7 @@ def render() -> tuple[Basket, list[str]]:
 
     st.header("בניית סל")
     st.caption("סל = קנייה אחת של לקוח בקופה, עם אמצעי תשלום אחד. כל המחירים ללא מע\"מ.")
+    start_hint = st.empty()  # ההסבר נקבע אחרי הטבלה, לפי מה שיש בה עכשיו, אבל מוצג כאן בראש המסך
 
     c1, c2, c3 = st.columns([3, 1, 1])
     with c1:
@@ -168,6 +181,8 @@ def render() -> tuple[Basket, list[str]]:
         },
     )
     st.session_state["last_edited_df"] = edited
+    if not df_to_items(edited):
+        start_hint.info(START_HINT)
     st.caption("ערכי \"הדגמה\" הם נתונים מדומים ולא מחירי שוק. ערך הדגמה ששיניתם הופך אוטומטית ל\"הוזן\". "
                "פחת בקטלוג (למשל 20% לעגבניות) הוא אומדן להמחשה בלבד.")
 
@@ -187,7 +202,9 @@ def render() -> tuple[Basket, list[str]]:
 
     basket = Basket(df_to_items(edited, catalog), terms)
     errors = validate_basket(basket)
-    if errors:
+    if not basket.items:
+        pass  # סל ריק הוא לא שגיאה: ההסבר "איך מתחילים?" כבר מוצג בראש המסך
+    elif errors:
         st.warning("יש להשלים או לתקן לפני שאפשר לחשב:")
         for e in errors:
             st.markdown(f"- {e}")
