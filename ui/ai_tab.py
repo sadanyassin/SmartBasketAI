@@ -9,6 +9,7 @@ import streamlit as st
 
 from ai.fallback import FALLBACK_LABEL, rule_based_explanation
 from ai.llm_client import LLMUnavailable, explain
+from ui.build_basket import empty_state, has_basket_items
 
 
 def _api_key() -> str | None:
@@ -30,7 +31,13 @@ def render() -> None:
     st.header("הסבר AI")
     payload = st.session_state.get("scenario_payload")
     if not payload:
-        st.info("כדי לקבל הסבר, צריך קודם סל תקין. בנו סל בלשונית \"בניית סל\".")
+        if has_basket_items():  # יש בסל נתונים, אבל חסרים או שגויים: הפירוט בלשונית התוצאות
+            st.warning("יש בסל נתונים שחסרים או שגויים, ולכן אין עדיין תוצאות שאפשר להסביר. "
+                       "הפירוט מופיע בלשונית \"תוצאות וסימולציה\".")
+        else:
+            empty_state("ai", "ההסבר מחכה לסל",
+                        "הסבר ה-AI מבוסס על תוצאות החישוב של הסל. לכן צריך קודם להזין מוצרים בלשונית "
+                        "\"בניית סל\", או לטעון סל הדגמה.")
         return
 
     st.write("ההסבר מבוסס רק על המספרים שכבר חושבו בלשונית התוצאות. המודל לא מחשב מחדש ולא מוסיף נתונים.")

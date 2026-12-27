@@ -13,6 +13,7 @@ from core.calculations import D, compute, round2
 from core.models import CASH, CREDIT, Basket
 from core.scenarios import compare, make_alternative
 from ui import components as ui
+from ui.build_basket import empty_state
 from ui.gauge import gauge_html
 
 
@@ -59,6 +60,12 @@ def chart_summary(base, alt) -> str:
 
 def render(basket: Basket, errors: list[str]) -> None:
     st.header("תוצאות וסימולציה")
+    if not basket.items:  # סל ריק: מכוונים להתחלה. סל עם נתונים שגויים מקבל את הפירוט שלמטה
+        st.session_state.pop("scenario_payload", None)
+        empty_state("results", "עדיין אין סל להציג",
+                    "כדי לראות תוצאות צריך קודם סל. אפשר לבנות סל בלשונית \"בניית סל\" "
+                    "(בוחרים מוצרים מהקטלוג), או לראות דוגמה מוכנה בלחיצה על הכפתור.")
+        return
     if errors:
         st.warning("אי אפשר להציג תוצאות עד שהסל תקין. הפרטים בלשונית \"בניית סל\":")
         for e in errors:
