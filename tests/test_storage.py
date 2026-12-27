@@ -44,6 +44,26 @@ def test_missing_connection_gives_clear_error():
         storage.list_baskets(None)
 
 
+def test_neon_uses_http_and_other_servers_use_a_regular_connection(monkeypatch):
+    called = []
+    monkeypatch.setattr(storage, "_run_postgres", lambda url, sql, params: called.append("postgres") or [])
+
+    def fake_http(request, timeout):
+        called.append(request.host)
+        raise OSError
+    monkeypatch.setattr(storage.urllib.request, "urlopen", fake_http)
+    assert storage.list_baskets("postgresql://u@postgres.railway.internal:5432/railway") == []
+    with pytest.raises(storage.StorageError):
+        storage.list_baskets("postgresql://u@ep-x.neon.tech/neondb")
+    assert called == ["postgres", "postgres", "ep-x.neon.tech"]
+
+
+def test_unreachable_server_gives_clear_error_without_the_address():
+    with pytest.raises(storage.StorageError, match="אין תקשורת") as error:
+        storage.list_baskets("postgresql://user:hidden@127.0.0.1:1/db")
+    assert "hidden" not in str(error.value)
+
+
 def test_table_round_trip_keeps_values_and_missing_price():
     df = catalog_rows_to_df(load_catalog(), ["לחם", "חלב"])
     df["מחיר קנייה (₪)"] = [4.2, None]
