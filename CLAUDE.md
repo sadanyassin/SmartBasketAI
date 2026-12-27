@@ -83,6 +83,8 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 - Output is 2–3 Hebrew sentences. It names the main driver of the result and suggests **one** change to test (not claimed to be good in every case), and it states the limits of the estimate.
 - If the model is unavailable, show a clear message, or a rule-based explanation **visibly labeled as not AI**. Never pass rule-based text off as AI output.
 
+**Accessibility goal (decided):** the public site must fully meet Israeli Standard 5568 (WCAG 2.0 AA). Do not claim compliance until a person has checked the app with a screen reader. The labelled form in `ui/row_form.py` is the accessible alternative to the basket table: every column in the table must also have a field there.
+
 ## MVP scope
 
 **In:** demo catalog and editing of prices and quantities; cash/credit with a per-basket fee; known or estimated spoilage; profit/loss, break-even, input validation, a before/after chart and a loss/break-even/profit indicator; sliders for price and spoilage; the AI explanation.
