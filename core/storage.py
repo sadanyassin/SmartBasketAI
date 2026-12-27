@@ -1,4 +1,4 @@
-"""שמירת סלים במסד הנתונים Neon (Postgres), דרך HTTP בפורט 443.
+"""שמירת סלים במסד נתונים Postgres: ב-Neon דרך HTTP (פורט 443), ובכל שרת אחר, כמו Railway, בחיבור רגיל.
 
 כתובת החיבור (DATABASE_URL) לא נמצאת בקוד ולא ב-Git: היא מגיעה מ-secrets.toml או ממשתנה סביבה.
 המודול לא מחשב כלום. הוא שומר ומחזיר את הסל כפי שהוא, והחישוב נשאר ב-core/calculations.py.
@@ -42,6 +42,8 @@ def _run(url: Optional[str], sql: str, params: Optional[list] = None) -> list[di
     host = urllib.parse.urlsplit(url or "").hostname
     if not host:
         raise StorageError("אין חיבור תקין למסד הנתונים.")
+    if not host.endswith(".neon.tech"):
+        return _run_postgres(url, sql, params or [])
     request = urllib.request.Request(
         f"https://{host}/sql",
         data=json.dumps({"query": sql, "params": params or []}).encode("utf-8"),
@@ -55,6 +57,22 @@ def _run(url: Optional[str], sql: str, params: Optional[list] = None) -> list[di
         raise StorageError(f"מסד הנתונים דחה את הבקשה (קוד {e.code}).") from None
     except OSError:
         raise StorageError("אין תקשורת עם מסד הנתונים כרגע. נסו שוב.") from None
+
+
+def _run_postgres(url: str, sql: str, params: list) -> list[dict]:
+    """חיבור Postgres רגיל, למשל למסד של Railway."""
+    import psycopg  # כאן ולא למעלה, כי Neon לא צריך את החבילה
+    from psycopg.rows import dict_row
+
+    try:
+        with psycopg.connect(url, connect_timeout=TIMEOUT_SECONDS, row_factory=dict_row,
+                             cursor_factory=psycopg.RawCursor) as connection:
+            cursor = connection.execute(sql, params)
+            return cursor.fetchall() if cursor.description else []
+    except psycopg.OperationalError:
+        raise StorageError("אין תקשורת עם מסד הנתונים כרגע. נסו שוב.") from None
+    except psycopg.Error:
+        raise StorageError("מסד הנתונים דחה את הבקשה.") from None
 
 
 def save_basket(url: Optional[str], name: Optional[str], data: dict) -> int:
