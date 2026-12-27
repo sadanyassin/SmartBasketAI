@@ -60,11 +60,55 @@ def test_save_change_and_load_in_the_app(fake_db):
     _button(at, "שמירת הסל").click().run()
     assert fake_db[1][1]["payment"]["rate_pct"] == 2.0
     _button(at, "בניית סל חדש").click().run()
+    at.button(key="home_new_basket_yes").click().run()
+    assert len(at.session_state["basket_df"]) == 0  # הסל ריק, ולכן הטעינה לא צריכה אישור
     at.radio(key="pay_method").set_value("מזומן").run()
     _button(at, "טעינת הסל שנבחר").click().run()
     assert not at.exception
     assert list(at.session_state["basket_df"][COL_QTY]) == [1, 2, 2]
     assert at.radio(key="pay_method").value == "אשראי" and at.number_input(key="rate_pct").value == 2.0
+
+
+def _saved_then_changed(at):
+    """שומרים את סל ההדגמה, ואז משנים את תנאי התשלום. מחזיר את טבלת הסל לפני הטעינה."""
+    _button(at, "טעינת סל הדגמה").click().run()
+    at.text_input(key="save_name").input("בדיקה")
+    _button(at, "שמירת הסל").click().run()
+    at.radio(key="pay_method").set_value("אשראי").run()
+    return at.session_state["basket_df"].copy()
+
+
+def test_load_asks_before_replacing_and_cancel_keeps_everything(fake_db):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    before = _saved_then_changed(at)
+    _button(at, "טעינת הסל שנבחר").click().run()
+    assert any("בדיקה" in w.value and "תחליף" in w.value for w in at.warning)
+    assert at.radio(key="pay_method").value == "אשראי"  # עוד לא נטען כלום
+    at.button(key="saved_load_no").click().run()
+    assert not at.exception and not any("תחליף" in w.value for w in at.warning)
+    assert at.session_state["basket_df"].equals(before) and at.radio(key="pay_method").value == "אשראי"
+
+
+def test_confirm_loads_the_saved_basket(fake_db):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    _saved_then_changed(at)
+    _button(at, "טעינת הסל שנבחר").click().run()
+    at.button(key="saved_load_yes").click().run()
+    assert not at.exception and not any("תחליף" in w.value for w in at.warning)
+    assert at.radio(key="pay_method").value == "מזומן" and any("הסל נטען" in s.value for s in at.success)
+
+
+def test_failed_load_keeps_the_current_basket(fake_db, monkeypatch):
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    before = _saved_then_changed(at)
+
+    def fail(url, basket_id):
+        raise storage.StorageError("אין תקשורת")
+    monkeypatch.setattr("ui.saved_baskets.load_basket", fail)
+    _button(at, "טעינת הסל שנבחר").click().run()
+    at.button(key="saved_load_yes").click().run()
+    assert any("אין תקשורת" in e.value for e in at.error)
+    assert at.session_state["basket_df"].equals(before)
 
 
 def test_empty_name_shows_error(fake_db):
