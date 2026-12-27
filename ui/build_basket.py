@@ -9,10 +9,12 @@ import streamlit as st
 from core.basket_io import (COL_BUY, COL_BUY_TAG, COL_CAT, COL_NAME, COL_QTY, COL_SELL,
                             COL_SELL_TAG, COL_SPOIL, COL_SPOIL_TAG, COLUMNS, catalog_rows_to_df,
                             df_to_items, empty_basket_df)
-from core.calculations import D
+from core.barcode import ean13_svg
+from core.calculations import D, round2
 from core.catalog import load_catalog
 from core.models import ALL_TAGS, CASH, CREDIT, TAG_DEMO, Basket, PaymentTerms
 from core.validation import validate_basket
+from ui.art import img
 
 DEMO_BASKET_NAMES = ["לחם", "חלב", "עגבניות"]
 DEMO_QTY = {"לחם": 1, "חלב": 2, "עגבניות": 2}
@@ -26,6 +28,21 @@ def _add_rows(new_df: pd.DataFrame) -> None:
     current = st.session_state.get("last_edited_df", st.session_state["basket_df"])
     st.session_state["basket_df"] = pd.concat([current, new_df], ignore_index=True)[COLUMNS]
     st.session_state["editor_ver"] = _ver() + 1  # מאפס את מצב העורך עם הנתונים החדשים
+
+
+def _weights_and_barcodes(catalog: pd.DataFrame) -> None:
+    """משקל, מחיר לק"ג וברקוד לכל מוצר בקטלוג. מידע לתצוגה: החישוב נשאר לפי יחידות."""
+    with st.expander("משקל וברקוד של מוצרי ההדגמה"):
+        st.caption("המשקלים והברקודים מדומים. הקידומת 20 מיועדת לשימוש פנימי בחנות, "
+                   "ולכן אלה לא ברקודים של מוצרים אמיתיים. חישוב הסל נשאר לפי יחידות.")
+        st.table(pd.DataFrame([{
+            "מוצר": r["name"], "משקל (ק\"ג)": f"{r['weight_kg']:g}",
+            "מחיר מכירה לק\"ג (₪)": f"{round2(D(r['sell_price']) / D(r['weight_kg']))}",
+            "ברקוד": r["barcode"],
+        } for _, r in catalog.iterrows()]).set_index("מוצר"))
+        name = st.selectbox("הצגת ברקוד של מוצר", list(catalog["name"]), key="barcode_item")
+        code = catalog.set_index("name").loc[name, "barcode"]
+        st.markdown(img(ean13_svg(code), f"ברקוד מדומה של {name}: {code}", "sb-barcode"), unsafe_allow_html=True)
 
 
 def render() -> tuple[Basket, list[str]]:
@@ -76,6 +93,8 @@ def render() -> tuple[Basket, list[str]]:
     st.session_state["last_edited_df"] = edited
     st.caption("ערכי \"הדגמה\" הם נתונים מדומים ולא מחירי שוק. ערך הדגמה ששיניתם הופך אוטומטית ל\"הוזן\". "
                "פחת בקטלוג (למשל 20% לעגבניות) הוא אומדן להמחשה בלבד.")
+
+    _weights_and_barcodes(catalog)
 
     st.subheader("תנאי תשלום")
     method_label = st.radio("אמצעי תשלום של העסקה", ["מזומן", "אשראי"], horizontal=True, key="pay_method")

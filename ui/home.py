@@ -2,11 +2,13 @@
 import streamlit as st
 
 from core.basket_io import empty_basket_df
+from ui import art
+from ui.advice_tabs import hero
 
 
 def render() -> None:
-    st.title("SmartBasket AI")
-    st.subheader("סימולציית רווחיות לסל קנייה אחד במכולת")
+    hero("SmartBasket AI", "סימולציית רווחיות לסל קנייה אחד במכולת", art.shop(),
+         "איור: חנות שכונתית מלאה בתוצרת, עם גרף עולה", level=1)
     st.write(
         "הכלי עוזר להבין מה משפיע על הרווח התרומתי המשוער של קנייה אחת של לקוח: "
         "מחירי קנייה ומכירה, פחת משוער ועמלת אשראי. אפשר לבדוק מה קורה אם משנים מחיר, פחת או אמצעי תשלום, "
