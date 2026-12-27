@@ -1,0 +1,27 @@
+{
+  "_note": "ספקים אמיתיים, לפי מידע פומבי בלבד. נבדק ב-27.12.2026. מחירים ותנאים לא פורסמו, ולכן אין כאן שום טענה על הנחה. categories: רק מה שפורסם. general=true: פורסם מגוון מזון כללי בלי פירוט. audience: groceries = פורסם במפורש שמוכר למכולות, business = לעסקים או לחנויות באופן כללי. area: national / regional / unknown.",
+  "checked": "27.12.2026",
+  "suppliers": [
+    {"id": "shufersal", "name": "שופרסל לעסקים (Cash & Carry)", "icon": "🏬", "categories": ["יבש", "חלב-מקורר", "ירקות-פירות"], "general": false, "audience": "groceries", "area": "unknown", "area_text": "סניף בבאר יעקב. אזור משלוח לא פורסם במקור", "online": true, "no_minimum": false,
+     "why": "כל שלוש קטגוריות הסל במקום אחד ובחשבונית אחת. פונה במפורש למכולות ולמינימרקטים.", "check": "המידע על הסניף הוא מ-2018. לוודא שהוא פעיל ומה תנאי ההזמנה.",
+     "sources": [["ynet, 16.1.2018", "https://www.ynet.co.il/articles/0,7340,L-5071432,00.html"], ["כלכליסט, 4.8.2026", "https://www.calcalist.co.il/market/article/sjod5vrbzx"]]},
+    {"id": "rami-levy", "name": "רמי לוי לעסקים", "icon": "🛒", "categories": [], "general": true, "audience": "groceries", "area": "regional", "area_text": "סניף חיפה לאזור הצפון. תוכננו סניפים נוספים", "online": true, "no_minimum": true,
+     "why": "פורסם שאין התניה בכמות, שיש אשראי וחשבונית אחת. מתאים להזמנות קטנות.", "check": "המידע הוא מינואר 2022, לפני הפתיחה. לברר מה פעיל היום ובאילו אזורים.",
+     "sources": [["כלכליסט, 13.1.2022", "https://www.calcalist.co.il/shopping/article/rkdtyunnt"]]},
+    {"id": "y-shabi", "name": "י. שבי שיווק מזון", "icon": "🥫", "categories": ["יבש"], "general": false, "audience": "business", "area": "national", "area_text": "אספקה שוטפת מדרום ועד צפון", "online": false, "no_minimum": false,
+     "why": "סיטונאי ותיק (1994) עם אספקה יומית גם לעסקים קטנים.", "check": "אין איסוף עצמי. לשאול על מינימום הזמנה.",
+     "sources": [["אתר הספק", "https://www.y-shabi.co.il/"]]},
+    {"id": "hanamal", "name": "הנמל אריזות ושיווק", "icon": "🌾", "categories": ["יבש"], "general": false, "audience": "business", "area": "national", "area_text": "כל הארץ", "online": false, "no_minimum": false,
+     "why": "יצרן ואורז מוצרי יסוד (קטניות, קמח, אפייה) מאז 1984. קנייה קרובה למקור.", "check": "באתר יש סתירה: טופס הפנייה מזכיר מכולות, אבל בשאלות הנפוצות כתוב שמוכרים לרשתות, לסופרמרקטים ולסיטונאים בלבד.",
+     "sources": [["אתר הספק", "https://hanamal.co.il/"]]},
+    {"id": "agm", "name": "א.ג.מ סחר מזון", "icon": "🌰", "categories": ["יבש"], "general": false, "audience": "business", "area": "national", "area_text": "מנהריה עד דימונה", "online": false, "no_minimum": false,
+     "why": "אורז, קטניות, קמח, שמנים ותבלינים מחברה אחת. מספקת לחנויות ולמרכולים.", "check": "לשאול על מינימום הזמנה ועל תנאי תשלום.",
+     "sources": [["אתר הספק", "https://www.agmfood.co.il/"]]},
+    {"id": "fry-market", "name": "פריי מרקט", "icon": "📦", "categories": [], "general": true, "audience": "groceries", "area": "unknown", "area_text": "מרכז לוגיסטי בכפר קאסם. אזור משלוח לא פורסם במקור", "online": false, "no_minimum": false,
+     "why": "מתמחה בהפצה למינימרקטים, למכולות ולעסקים קטנים: מזון, טואלטיקה וניקיון.", "check": "באוגוסט 2026 פורסם שקרפור רוכשת שליטה בחברה, בכפוף לאישור. לברר אם התנאים השתנו.",
+     "sources": [["כלכליסט, 4.8.2026", "https://www.calcalist.co.il/market/article/sjod5vrbzx"]]},
+    {"id": "bikurey-hasade", "name": "ביכורי השדה", "icon": "🥬", "categories": ["ירקות-פירות"], "general": false, "audience": "business", "area": "unknown", "area_text": "כ-1,500 נקודות קמעונאיות ביום. אזור לא פורסם במקור", "online": false, "no_minimum": false,
+     "why": "סיטונאית גדולה לפירות וירקות עם חלוקה יומית. אספקה תכופה יכולה לעזור להקטין פחת.", "check": "לברר אם מספקים גם למכולת קטנה.",
+     "sources": [["ynet", "https://www.ynet.co.il/economy/article/SkJM7XzCP"]]}
+  ]
+}

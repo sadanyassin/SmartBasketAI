@@ -85,6 +85,11 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 **In:** demo catalog and editing of prices and quantities; cash/credit with a per-basket fee; known or estimated spoilage; profit/loss, break-even, input validation, a before/after chart and a loss/break-even/profit indicator; sliders for price and spoilage; the AI explanation.
 
-**Out (needs approval):** saving baskets over time, multi-basket comparison, report export, advanced sensitivity analysis, smart recommendations, POS/real-time sales, inventory, payments processing, suppliers/customers, accounting, demand forecasting, "optimal pricing". In the MVP, "optimization" means comparing scenarios only.
+**Out (needs approval):** saving baskets over time, multi-basket comparison, report export, advanced sensitivity analysis, smart recommendations, POS/real-time sales, inventory, payments processing, ordering from suppliers, customers, accounting, demand forecasting, "optimal pricing". In the MVP, "optimization" means comparing scenarios only.
+
+**Added at the team's request, pending the lecturer's approval:** the "ספקים" and "תכנון מס" tabs (`core/advice.py`, `ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
+- Never show a supplier discount or saving unless the user entered a real quote. The fit score is not a price claim.
+- Tax tips are general information for one tax year, never tax advice. Recheck the figures every year.
+- Every suggestion keeps its source link. Illustrations in `ui/art.py` are original SVG.
 
 **Open decisions:** which AI service to use and how to connect to it, persistence between runs, export, public hosting, extra cost types.

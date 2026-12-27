@@ -101,6 +101,7 @@ def render(basket: Basket, errors: list[str]) -> None:
     st.caption("שנו מחיר, פחת או אמצעי תשלום וראו מה קורה. זו השוואה סטטית: לא נבדקת השפעה על הביקוש.")
     s1, s2 = st.columns(2)
     price_change = s1.slider("שינוי במחירי המכירה (%)", -30, 30, 0, 1, key="sim_price")
+    buy_change = s1.slider("שינוי במחירי הספקים (%)", -30, 30, 0, 1, key="sim_buy")
     names = [f"{i + 1}. {it.name}" for i, it in enumerate(basket.items)]
     idx = s2.selectbox("מוצר לשינוי פחת", range(len(names)), format_func=lambda i: names[i], key="sim_item")
     item = basket.items[idx]
@@ -113,12 +114,14 @@ def render(basket: Basket, errors: list[str]) -> None:
     alt_method = CREDIT if alt_label == "אשראי" else CASH
 
     overrides = {idx: D(new_pct) / Decimal(100)} if abs(new_pct - cur_pct) > 1e-9 else None
-    alt_basket = make_alternative(basket, D(price_change), overrides, alt_method)
+    alt_basket = make_alternative(basket, D(price_change), overrides, alt_method, D(buy_change))
     alt = compute(alt_basket)
 
     changes = []
     if price_change:
         changes.append(f"שינוי מחירי מכירה ב-{price_change:+d}%")
+    if buy_change:
+        changes.append(f"שינוי מחירי הקנייה מהספקים ב-{buy_change:+d}%")
     if overrides:
         changes.append(f"פחת {item.name} מ-{cur_pct:g}% ל-{new_pct:g}% (הנחת סימולציה)")
     if alt_method != basket.terms.method:
