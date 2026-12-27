@@ -14,6 +14,7 @@ from core.calculations import D, round2
 from core.catalog import load_catalog
 from core.models import ALL_TAGS, CASH, CREDIT, TAG_DEMO, Basket, PaymentTerms
 from core.validation import validate_basket
+from ui import saved_baskets
 from ui.art import img
 
 DEMO_BASKET_NAMES = ["לחם", "חלב", "עגבניות"]
@@ -94,6 +95,7 @@ def render() -> tuple[Basket, list[str]]:
     st.caption("ערכי \"הדגמה\" הם נתונים מדומים ולא מחירי שוק. ערך הדגמה ששיניתם הופך אוטומטית ל\"הוזן\". "
                "פחת בקטלוג (למשל 20% לעגבניות) הוא אומדן להמחשה בלבד.")
 
+    saved_baskets.render()
     _weights_and_barcodes(catalog)
 
     st.subheader("תנאי תשלום")
@@ -101,11 +103,14 @@ def render() -> tuple[Basket, list[str]]:
     method = CREDIT if method_label == "אשראי" else CASH
     rate_pct, fixed, terms_tag = 1.5, 0.50, TAG_DEMO
     if method == CREDIT:
+        # ברירות מחדל דרך session_state, כדי שטעינת סל שמור תוכל לשנות אותן
+        for key, default in (("rate_pct", 1.5), ("fixed_fee", 0.50), ("terms_tag", TAG_DEMO)):
+            st.session_state.setdefault(key, default)
         a, b, c = st.columns(3)
-        rate_pct = a.number_input("עמלה יחסית (% מסכום העסקה)", min_value=0.0, value=1.5, step=0.1, key="rate_pct")
-        fixed = b.number_input("עמלה קבועה לעסקה (₪)", min_value=0.0, value=0.50, step=0.05, key="fixed_fee",
+        rate_pct = a.number_input("עמלה יחסית (% מסכום העסקה)", min_value=0.0, step=0.1, key="rate_pct")
+        fixed = b.number_input("עמלה קבועה לעסקה (₪)", min_value=0.0, step=0.05, key="fixed_fee",
                                help="נגבית פעם אחת לסל כולו, לא לכל מוצר")
-        terms_tag = c.selectbox("רמת ודאות של נתוני העמלה", list(ALL_TAGS), index=2, key="terms_tag")
+        terms_tag = c.selectbox("רמת ודאות של נתוני העמלה", list(ALL_TAGS), key="terms_tag")
     terms = PaymentTerms(method, D(rate_pct) / Decimal(100), D(fixed), terms_tag)
 
     basket = Basket(df_to_items(edited, catalog), terms)
