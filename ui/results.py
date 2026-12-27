@@ -15,6 +15,7 @@ from core.scenarios import compare, make_alternative
 from ui import components as ui
 from ui.build_basket import empty_state
 from ui.gauge import gauge_html
+from ui.navigation import TAB_BUILD, nav_button
 
 
 def _pct(x: Optional[Decimal]) -> str:
@@ -60,6 +61,7 @@ def chart_summary(base, alt) -> str:
 
 def render(basket: Basket, errors: list[str]) -> None:
     st.header("תוצאות וסימולציה")
+    nav_button("results_go_build", "חזרה לבניית סל", TAB_BUILD)
     if not basket.items:  # סל ריק: מכוונים להתחלה. סל עם נתונים שגויים מקבל את הפירוט שלמטה
         st.session_state.pop("scenario_payload", None)
         empty_state("results", "עדיין אין סל להציג",

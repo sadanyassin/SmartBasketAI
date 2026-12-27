@@ -18,6 +18,7 @@ from core.models import ALL_TAGS, CASH, CREDIT, TAG_DEMO, Basket, PaymentTerms
 from core.validation import validate_basket
 from ui import saved_baskets
 from ui.art import img
+from ui.navigation import TAB_RESULTS, nav_button
 
 DEMO_BASKET_NAMES = ["לחם", "חלב", "עגבניות"]
 DEMO_QTY = {"לחם": 1, "חלב": 2, "עגבניות": 2}
@@ -214,5 +215,6 @@ def render() -> tuple[Basket, list[str]]:
         for e in errors:
             st.markdown(f"- {e}")
     else:
-        st.success("הסל תקין. עברו ללשונית \"תוצאות וסימולציה\".")
+        st.success("הסל תקין. אפשר לעבור לתוצאות.")
+        nav_button("build_go_results", "מעבר לתוצאות", TAB_RESULTS, type="primary")
     return basket, errors
