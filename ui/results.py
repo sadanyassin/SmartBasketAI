@@ -13,6 +13,7 @@ from core.calculations import D, compute, round2
 from core.models import CASH, CREDIT, Basket
 from core.scenarios import compare, make_alternative
 from ui import components as ui
+from ui.gauge import gauge_html
 
 
 def _pct(x: Optional[Decimal]) -> str:
@@ -53,7 +54,7 @@ def render(basket: Basket, errors: list[str]) -> None:
     base = compute(basket)
 
     st.subheader("תרחיש בסיס")
-    st.markdown(ui.status_box(base.status), unsafe_allow_html=True)
+    st.markdown(gauge_html(base, "תרחיש בסיס"), unsafe_allow_html=True)
     st.write("")
     c = st.columns(3)
     c[0].markdown(ui.card("רווח תרומתי משוער", ui.money(base.profit), "אינו רווח נקי"), unsafe_allow_html=True)
@@ -113,7 +114,7 @@ def render(basket: Basket, errors: list[str]) -> None:
                        f"{'אשראי' if basket.terms.method == CREDIT else 'מזומן'}")
     change_text = "; ".join(changes) if changes else "לא נבדק שינוי (התרחיש החלופי זהה לבסיס)"
     st.write(f"**מה נבדק:** {change_text}")
-    st.markdown(ui.status_box(alt.status), unsafe_allow_html=True)
+    st.markdown(gauge_html(alt, "תרחיש חלופי"), unsafe_allow_html=True)
 
     d = compare(base, alt)
     table = pd.DataFrame({
