@@ -17,6 +17,7 @@ from ui.advice_tabs import hero
 from ui.build_basket import (DEMO_BASKET_NAMES, LOAD_DEMO_WARNING, GuardedAction, demo_basket_df,
                              load_demo_basket, reset_basket)
 from ui.components import money, tag_chip
+from ui.navigation import TAB_BUILD, TAB_RESULTS, nav_button
 
 DEMO_DONE = "סל ההדגמה נטען. עברו ללשונית \"תוצאות וסימולציה\" כדי לראות את התוצאות."
 NEW_BASKET_DONE = "הסל החדש מוכן. עברו ללשונית \"בניית סל\" כדי להוסיף מוצרים."
@@ -149,6 +150,13 @@ def _start_buttons() -> None:
         new.button()
     demo.prompt()
     new.prompt()
+    st.caption("אפשר גם לעבור ישר ללשונית:")
+    go_build, go_results, _ = st.columns([1, 1, 2])
+    with go_build:
+        nav_button("home_go_build", "מעבר לבניית סל", TAB_BUILD)
+    with go_results:
+        nav_button("home_go_results", "מעבר לתוצאות", TAB_RESULTS)
+
 
 def render() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
