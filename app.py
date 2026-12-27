@@ -5,6 +5,7 @@ from ui import accessibility, advice_tabs, ai_tab, build_basket, components, hom
 
 st.set_page_config(page_title="SmartBasket AI", page_icon="🧺", layout="wide")
 components.inject_css()
+components.set_page_language()
 
 advice_tabs.inject_css()
 

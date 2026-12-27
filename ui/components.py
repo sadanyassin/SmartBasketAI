@@ -43,12 +43,22 @@ html, body, .stApp, [class*="css"] { font-family: 'Rubik', sans-serif; }
 .sb-ai.nonai { background:#fff8e6; border-color:#e6c36a; }
 .sb-ai .tag { font-size:0.8rem; font-weight:700; color:#1c5c46; display:block; margin-bottom:6px; }
 .sb-ai.nonai .tag { color:#8a5a00; }
+/* ניגודיות: ברירת המחדל של Streamlit להערות קטנות בהירה מדי (פחות מ-4.5:1) */
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color:#57615c !important; opacity:1 !important; }
 </style>
 """
 
 
+# Streamlit מגדיר lang="en" ואין לו הגדרה לשנות זאת, לכן מעדכנים בדפדפן כדי שקורא מסך יקרא בעברית
+LANG_SCRIPT = "<script>document.documentElement.lang = 'he';</script>"
+
+
 def inject_css() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
+
+
+def set_page_language() -> None:
+    st.html(LANG_SCRIPT, unsafe_allow_javascript=True)
 
 
 def money(x: Decimal) -> str:
