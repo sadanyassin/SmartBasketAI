@@ -18,7 +18,7 @@ def _url() -> str | None:
         url = st.secrets.get("DATABASE_URL")
     except Exception:
         url = None
-    return url or os.environ.get("DATABASE_URL")
+    return (url or os.environ.get("DATABASE_URL") or "").strip() or None
 
 
 def basket_to_data(df: pd.DataFrame, payment: dict) -> dict:
