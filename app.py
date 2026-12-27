@@ -1,7 +1,7 @@
 """SmartBasket AI - נקודת כניסה. הרצה: streamlit run app.py"""
 import streamlit as st
 
-from ui import accessibility, advice_tabs, ai_tab, build_basket, components, home, results
+from ui import accessibility, advice_tabs, ai_tab, build_basket, components, home, navigation, results
 
 st.set_page_config(page_title="SmartBasket AI", page_icon="🧺", layout="wide")
 components.inject_css()
@@ -9,9 +9,7 @@ components.set_page_language()
 
 advice_tabs.inject_css()
 
-tab_home, tab_build, tab_results, tab_suppliers, tab_tax, tab_ai, tab_access = st.tabs(
-    ["דף ראשי", "בניית סל", "תוצאות וסימולציה", "ספקים", "תכנון מס", "הסבר AI", "הצהרת נגישות"]
-)
+tab_home, tab_build, tab_results, tab_suppliers, tab_tax, tab_ai, tab_access = navigation.make_tabs()
 
 with tab_home:
     home.render()

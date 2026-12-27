@@ -62,6 +62,8 @@ def _on_load() -> None:
 
 
 def render() -> None:
+    from ui.build_basket import GuardedAction  # כאן ולא למעלה, כי build_basket מייבא את הקובץ הזה
+
     with st.expander("💾 שמירה וטעינה של סלים"):
         if not _url():
             st.info("השמירה לא מחוברת כרגע. הסל נשמר רק עד סגירת הדף.")
@@ -73,8 +75,14 @@ def render() -> None:
         b.button("הצגת הסלים השמורים", on_click=_attempt, args=(_refresh, "הרשימה עודכנה."))
         saved = st.session_state.get("saved_list")
         if saved:
-            b.selectbox("בחירת סל שמור", saved, format_func=lambda s: s[1], key="saved_pick")
-            b.button("טעינת הסל שנבחר", on_click=_on_load)
+            picked = b.selectbox("בחירת סל שמור", saved, format_func=lambda s: s[1], key="saved_pick")
+            load = GuardedAction("saved_load", "טעינת הסל שנבחר", _on_load,
+                                 f"יש כבר מוצרים בסל. טעינת \"{picked[1]}\" תחליף אותם ואת תנאי התשלום. "
+                                 "אם הסל הנוכחי לא נשמר, אי אפשר יהיה לשחזר אותו. להמשיך?",
+                                 "כן, לטעון את הסל השמור")
+            with b:
+                load.button()
+            load.prompt()
         elif saved is not None:
             b.write("אין עדיין סלים שמורים.")
         ok, text = st.session_state.pop("storage_msg", (True, ""))
