@@ -16,7 +16,7 @@ from core.calculations import D, round2
 from core.catalog import load_catalog
 from core.models import ALL_TAGS, CASH, CREDIT, TAG_DEMO, Basket, PaymentTerms
 from core.validation import validate_basket
-from ui import saved_baskets
+from ui import row_form, saved_baskets
 from ui.art import img
 
 DEMO_BASKET_NAMES = ["לחם", "חלב", "עגבניות"]
@@ -187,6 +187,7 @@ def render() -> tuple[Basket, list[str]]:
     st.caption("ערכי \"הדגמה\" הם נתונים מדומים ולא מחירי שוק. ערך הדגמה ששיניתם הופך אוטומטית ל\"הוזן\". "
                "פחת בקטלוג (למשל 20% לעגבניות) הוא אומדן להמחשה בלבד.")
 
+    row_form.render()
     saved_baskets.render()
     _weights_and_barcodes(catalog)
 

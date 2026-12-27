@@ -74,4 +74,4 @@ def test_chart_summary_follows_the_simulation_and_says_loss_in_words():
 def test_statement_lists_alternatives():
     text, _ = _page_text()
     assert "מה לא הונגש ומה אפשר לעשות במקום" in text
-    assert "אין כרגע חלופה מלאה" in text
+    assert "עריכת הסל בשדות רגילים" in text  # החלופה לטבלה

@@ -43,7 +43,7 @@ def render() -> None:
     st.write("ההסבר מבוסס רק על המספרים שכבר חושבו בלשונית התוצאות. המודל לא מחשב מחדש ולא מוסיף נתונים.")
     with st.expander("מה נשלח לשירות ה-AI?"):
         st.caption("רק ערכים מחושבים ורשימת נתונים מסומנים כהערכה או הדגמה. אין פרטי לקוחות או פרטים אישיים.")
-        st.code(json.dumps(payload, ensure_ascii=False, indent=2), language="json")
+        st.code(json.dumps(payload, ensure_ascii=False, indent=2), language=None)  # בלי צבעי קוד: הם בהירים מדי לקריאה
 
     key = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     if st.button("הסבר את התוצאה", type="primary"):

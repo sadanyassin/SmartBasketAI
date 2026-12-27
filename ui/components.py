@@ -37,14 +37,16 @@ html, body, .stApp, [class*="css"] { font-family: 'Rubik', sans-serif; }
 .sb-gauge .note { color:#57615c; font-size:0.75rem; }
 .sb-chip { display:inline-block; font-size:0.75rem; padding:1px 8px; border-radius:10px; margin-inline-start:6px; }
 .chip-entered { background:#57615c; color:#fff; border:1px solid #57615c; }
-.chip-estimate { color:#b26a00; border:1px solid #b26a00; background:#fff; }
-.chip-demo { color:#737d77; border:1px dashed #737d77; background:#fff; }
+.chip-estimate { color:#8a5a00; border:1px solid #8a5a00; background:#fff; }
+.chip-demo { color:#57615c; border:1px dashed #57615c; background:#fff; }
 .sb-ai { background:#e5f4ec; border:1px solid #b0f0d2; border-radius:8px; padding:16px; text-align:right; font-size:1.1rem; line-height:1.7; }
 .sb-ai.nonai { background:#fff8e6; border-color:#e6c36a; }
 .sb-ai .tag { font-size:0.8rem; font-weight:700; color:#1c5c46; display:block; margin-bottom:6px; }
 .sb-ai.nonai .tag { color:#8a5a00; }
 /* ניגודיות: ברירת המחדל של Streamlit להערות קטנות בהירה מדי (פחות מ-4.5:1) */
 .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color:#57615c !important; opacity:1 !important; }
+/* מסגרת ברורה סביב השדה שנמצאים בו, למי שעובד עם מקלדת */
+.stApp [data-baseweb="input"]:focus-within, .stApp [data-baseweb="select"]:focus-within { outline:2px solid #1c5c46; outline-offset:1px; }
 </style>
 """
 
