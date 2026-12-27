@@ -4,16 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-The MVP is built (Streamlit app, calculations, validation, scenarios, AI explanation component, tests). It is not yet pushed to GitHub, and has not been user-tested.
+The MVP is built (Streamlit app, calculations, validation, scenarios, AI explanation component, tests). It is on GitHub, a demo runs on Railway, and it has not been user-tested.
 
 ### Commands (Windows, PowerShell; Python 3.12 in `.venv`)
 - Setup once: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
 - Run the app: `.\.venv\Scripts\python.exe -m streamlit run app.py` (opens http://localhost:8501)
 - Run tests: `.\.venv\Scripts\python.exe -m pytest -q`
+- Saving baskets (optional): `DATABASE_URL` in the same secrets file or as an environment variable. Without it the app works and saving is off.
+- Copy the base data to Neon after a change in `data/`: `.\.venv\Scripts\python.exe -m scripts.load_data_to_neon` (reads `DATABASE_URL` from the environment only)
 - AI key: `ANTHROPIC_API_KEY` in `.streamlit/secrets.toml` (git-ignored; copy from `secrets.toml.example`) or as an environment variable. Never commit a key.
 
 ### Layout
-`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog) · `ai/` (payload, prompt, llm_client, fallback) · `ui/` (one module per tab) · `data/demo_catalog.csv` · `tests/`. The AI provider in `ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
+`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog, storage) · `ai/` (payload, prompt, llm_client, fallback) · `ui/` (one module per tab) · `data/` (demo catalog, suppliers, tax tips) · `scripts/` · `tests/`. The AI provider in `ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
 
 The source of truth is the product spec (Hebrew, v2.0) that the team supplied. This file condenses the parts that constrain the code.
 
@@ -43,7 +45,7 @@ Fixes were applied as Stitch edits. Files downloaded via `download_file` may sti
 
 ## Planned stack (final choice subject to the lecturer)
 
-Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. There is no database, no user accounts and no public deployment in the MVP.
+Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. There are no user accounts.
 
 ## Domain model and invariants (must hold in code)
 
@@ -85,11 +87,21 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 **In:** demo catalog and editing of prices and quantities; cash/credit with a per-basket fee; known or estimated spoilage; profit/loss, break-even, input validation, a before/after chart and a loss/break-even/profit indicator; sliders for price and spoilage; the AI explanation.
 
-**Out (needs approval):** saving baskets over time, multi-basket comparison, report export, advanced sensitivity analysis, smart recommendations, POS/real-time sales, inventory, payments processing, ordering from suppliers, customers, accounting, demand forecasting, "optimal pricing". In the MVP, "optimization" means comparing scenarios only.
+**Out (needs approval):** multi-basket comparison, report export, advanced sensitivity analysis, smart recommendations, POS/real-time sales, inventory, payments processing, ordering from suppliers, customers, accounting, demand forecasting, "optimal pricing". In the MVP, "optimization" means comparing scenarios only.
 
-**Added at the team's request, pending the lecturer's approval:** the "ספקים" and "תכנון מס" tabs (`core/advice.py`, `ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
+**Added after the MVP, approved by the lecturer (reported by the team on 2026-12-27):**
+
+1. Saving and loading baskets in Neon (`core/storage.py`, `ui/saved_baskets.py`), plus a copy of the base data (`scripts/load_data_to_neon.py`). Rules:
+- There are no user accounts, so everyone who opens the app sees every saved basket. Keep the warning on screen, and never store personal data.
+- `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. Neon branches: `production` for the site, `development` for local work, `testing` for tests.
+- The app reads its base data from the files in `data/`. The Neon tables are a copy.
+- Loading a saved basket asks before it replaces the current one.
+
+2. A public demo site on Railway. It does not update from GitHub by itself: deploy it by hand after a merge.
+
+3. The "ספקים" and "תכנון מס" tabs (`core/advice.py`, `ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
 - Never show a supplier discount or saving unless the user entered a real quote. The fit score is not a price claim.
 - Tax tips are general information for one tax year, never tax advice. Recheck the figures every year.
 - Every suggestion keeps its source link. Illustrations in `ui/art.py` are original SVG.
 
-**Open decisions:** which AI service to use and how to connect to it, persistence between runs, export, public hosting, extra cost types.
+**Open decisions:** which AI service to use and how to connect to it, export, extra cost types, whether the public site must fully meet Israeli Standard 5568, and the accessibility contact details (still missing from the statement in the app).
