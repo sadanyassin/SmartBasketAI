@@ -45,7 +45,7 @@ Fixes were applied as Stitch edits. Files downloaded via `download_file` may sti
 
 ## Planned stack (final choice subject to the lecturer)
 
-Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. There are no user accounts.
+Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. The Railway `DEVLOPMENT` environment uses Railway's own Postgres. There are no user accounts.
 
 ## Domain model and invariants (must hold in code)
 
@@ -83,6 +83,8 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 - Output is 2–3 Hebrew sentences. It names the main driver of the result and suggests **one** change to test (not claimed to be good in every case), and it states the limits of the estimate.
 - If the model is unavailable, show a clear message, or a rule-based explanation **visibly labeled as not AI**. Never pass rule-based text off as AI output.
 
+**Accessibility goal (decided):** the public site must fully meet Israeli Standard 5568 (WCAG 2.0 AA). Do not claim compliance until a person has checked the app with a screen reader. The labelled form in `ui/row_form.py` is the accessible alternative to the basket table: every column in the table must also have a field there.
+
 ## MVP scope
 
 **In:** demo catalog and editing of prices and quantities; cash/credit with a per-basket fee; known or estimated spoilage; profit/loss, break-even, input validation, a before/after chart and a loss/break-even/profit indicator; sliders for price and spoilage; the AI explanation.
@@ -93,7 +95,7 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 1. Saving and loading baskets in Neon (`core/storage.py`, `ui/saved_baskets.py`), plus a copy of the base data (`scripts/load_data_to_neon.py`). Rules:
 - There are no user accounts, so everyone who opens the app sees every saved basket. Keep the warning on screen, and never store personal data.
-- `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. Neon branches: `production` for the site, `development` for local work, `testing` for tests.
+- `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. A Neon address goes over HTTPS, any other Postgres address (such as Railway) uses `psycopg`. Neon branches: `production` for the site, `development` for local work, `testing` for tests.
 - The app reads its base data from the files in `data/`. The Neon tables are a copy.
 - Loading a saved basket asks before it replaces the current one.
 

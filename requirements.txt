@@ -3,3 +3,4 @@ pandas
 plotly
 pytest
 anthropic
+psycopg[binary]>=3.2,<4
