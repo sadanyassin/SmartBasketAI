@@ -13,7 +13,7 @@ def backend_in_process(monkeypatch, tmp_path):
     client = TestClient(main.app)
     monkeypatch.setattr(api_client, "_http_client", lambda: client)
     # בדיקות לעולם לא משתמשות במפתח AI אמיתי
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("SMARTBASKET_LLM_MODEL", raising=False)
     limits.clear()
     # ולעולם לא נוגעות במסד נתונים אמיתי
@@ -36,5 +36,5 @@ def accounts(monkeypatch):
 @pytest.fixture
 def fake_ai(monkeypatch):
     """שירות AI מדומה עם מפתח מזויף."""
-    monkeypatch.setenv("OPENAI_API_KEY", "fake-key-for-tests")
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-tests")
     return fakes.install_ai(monkeypatch.setattr)

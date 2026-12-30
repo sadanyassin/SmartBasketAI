@@ -99,45 +99,49 @@ def install(setattr_):
     return neon, store
 
 
-class FakeOpenAI:
-    """שירות OpenAI מדומה מאחורי הספרייה האמיתית: בודקים את הבקשה שנשלחת, בלי רשת ובלי חיוב."""
+class FakeGemini:
+    """Gemini מדומה מאחורי ספריית openai האמיתית: בודקים את הבקשה שנשלחת, בלי רשת ובלי מכסה."""
 
     def __init__(self):
         self.requests: list[dict] = []
+        self.urls: list[str] = []
         self.reply = None      # None = תשובה תקינה שנבנית מהמספרים שנשלחו
         self.status = 200
-        self.state = "completed"
+        self.finish = "stop"
 
     def _handle(self, request):
         import httpx2
 
         body = json.loads(request.content)
         self.requests.append(body)
+        self.urls.append(str(request.url))
         if self.status != 200:
             return httpx2.Response(self.status, json={"error": {"message": "fake"}}, request=request)
         text = self.reply
         if text is None:
-            payload = json.loads(body["input"][body["input"].index("{"):])
+            sent = body["messages"][-1]["content"]
+            payload = json.loads(sent[sent.index("{"):])
             text = (f"תשובה מדומה: הרווח התרומתי המשוער הוא {payload['base']['profit']} ₪. "
                     "כדאי לבדוק שינוי אחד בפחת. זה אומדן ולא רווח נקי.")
         return httpx2.Response(200, request=request, json={
-            "id": "resp_fake", "object": "response", "created_at": 0, "model": body["model"], "status": self.state,
-            "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
-            "output": [{"type": "message", "id": "msg_fake", "role": "assistant", "status": "completed",
-                        "content": [{"type": "output_text", "text": text, "annotations": []}]}]})
+            "id": "chat_fake", "object": "chat.completion", "created": 0, "model": body["model"],
+            "choices": [{"index": 0, "finish_reason": self.finish,
+                         "message": {"role": "assistant", "content": text}}]})
 
     def client(self, api_key):
         import httpx2
         from openai import OpenAI
 
-        return OpenAI(api_key=api_key, max_retries=0,
+        from backend.ai import llm_client
+
+        return OpenAI(api_key=api_key, base_url=llm_client.BASE_URL, max_retries=0,
                       http_client=httpx2.Client(transport=httpx2.MockTransport(self._handle)))
 
 
 def install_ai(setattr_):
-    """מחליף את הרשת של שירות ה-AI. המפתח בנפרד: משתנה הסביבה OPENAI_API_KEY (מזויף)."""
+    """מחליף את הרשת של שירות ה-AI. המפתח בנפרד: משתנה הסביבה GEMINI_API_KEY (מזויף)."""
     from backend.ai import llm_client
 
-    fake = FakeOpenAI()
+    fake = FakeGemini()
     setattr_(llm_client, "_client", fake.client)
     return fake

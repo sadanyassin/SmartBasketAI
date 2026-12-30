@@ -3,7 +3,7 @@
 הרצה:  .\\.venv\\Scripts\\python.exe -m pytest e2e/e2e_smoke.py
 נדרש:  pip install -r requirements-dev.txt
 שם הקובץ לא מתחיל ב-test_ בכוונה, כדי שהרגרסיה הרגילה לא תפתח דפדפן.
-ה-AI לא יכול לחייב בבדיקה: מפתח מוסר מהסביבה, וכתובת השירות מופנית לפורט סגור.
+ה-AI לא נקרא בבדיקה: מפתח מוסר מהסביבה, ו-secrets.toml לא נקרא (ראו run_backend.py).
 גם secrets.toml ו-DATABASE_URL לא נקראים, כך שהבדיקה לא נוגעת במסד נתונים.
 """
 import os
@@ -46,8 +46,8 @@ def _start(args: list[str], health_url: str, env: dict) -> subprocess.Popen:
 
 
 def _env(backend_url: str) -> dict:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "OPENAI_", "NEON_")) and k != "DATABASE_URL"}
-    env.update(BACKEND_URL=backend_url, OPENAI_BASE_URL="http://127.0.0.1:9")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GEMINI_", "OPENAI_", "SMARTBASKET_", "NEON_")) and k != "DATABASE_URL"}
+    env.update(BACKEND_URL=backend_url)
     return env
 
 

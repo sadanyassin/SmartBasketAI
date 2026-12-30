@@ -18,5 +18,5 @@ if "--fake-accounts" in sys.argv:
 
     fakes.install(setattr)
     fakes.install_ai(setattr)  # גם שירות ה-AI מדומה, עם מפתח מזויף
-    os.environ["OPENAI_API_KEY"] = "fake-key-for-e2e"
+    os.environ["GEMINI_API_KEY"] = "fake-key-for-e2e"
 uvicorn.run(main.app, host="127.0.0.1", port=int(sys.argv[1]))

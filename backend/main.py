@@ -17,7 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from backend import auth
-from backend.ai import guard, limits
+from backend.ai import demo_only, guard, limits
 from backend.ai.fallback import rule_based_explanation
 from backend.ai.llm_client import LLMUnavailable, explain
 from backend.ai.payload import build_payload
@@ -259,8 +259,9 @@ def baskets_delete(basket_id: int, user: dict = Depends(_current_user)) -> dict:
     return {"ok": True}
 
 
-def _ai_text(payload: dict, authorization: str | None) -> tuple[str | None, str | None]:
-    """(טקסט של המודל, None) או (None, למה אין). רק למשתמש מחובר, ובמגבלת בקשות."""
+def _ai_text(payload: dict, authorization: str | None,
+             not_allowed: str | None) -> tuple[str | None, str | None]:
+    """(טקסט של המודל, None) או (None, למה אין). רק למשתמש מחובר, לנתוני הדגמה ובמגבלת בקשות."""
     if not authorization:
         return None, "הסבר AI זמין רק למשתמשים מחוברים."
     try:
@@ -269,7 +270,9 @@ def _ai_text(payload: dict, authorization: str | None) -> tuple[str | None, str 
         if e.status_code == 401:  # חיבור שפג: ה-Frontend מנתק ומבקש להתחבר שוב
             raise
         return None, str(e.detail)
-    key = _secret("OPENAI_API_KEY")
+    if not_allowed:  # שום דבר לא נשלח, ולא נספרת בקשה
+        return None, not_allowed
+    key = _secret("GEMINI_API_KEY")
     if not key:  # בלי מפתח לא נספרת בקשה
         return None, "לא הוגדר מפתח API לשירות ה-AI."
     blocked = limits.check(user["id"])
@@ -287,7 +290,8 @@ def _ai_text(payload: dict, authorization: str | None) -> tuple[str | None, str 
 def explain_result(body: ScenarioIn, authorization: str | None = Header(None)) -> dict:
     # הלקוח שולח סל ופרמטרים, לא תוצאות: המודל מקבל רק מה שחושב כאן
     payload = _scenario(body)[2]
-    text, error = _ai_text(payload, authorization)
+    not_allowed = demo_only.check(body.basket.to_basket(), body.method)
+    text, error = _ai_text(payload, authorization, not_allowed)
     if text:
         return {"ai": True, "text": text, "error": None}
     return {"ai": False, "text": rule_based_explanation(payload), "error": error}
