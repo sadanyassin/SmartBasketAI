@@ -4,7 +4,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 from core.models import CASH, CREDIT, TAG_ENTERED, UNIT_PIECE, Basket, BasketItem, PaymentTerms
 
@@ -61,6 +61,20 @@ class SavedData(BaseModel):
 class SaveBasketIn(BaseModel):
     name: str = ""
     data: SavedData
+
+
+class UpdateBasketIn(BaseModel):
+    name: str = ""  # ריק = השם הקיים נשאר
+    data: SavedData
+
+
+class SignInIn(BaseModel):
+    email: str = ""
+    password: SecretStr = SecretStr("")  # SecretStr לא מודפס ביומן או בשגיאות
+
+
+class SignUpIn(SignInIn):
+    name: str = ""
 
 
 class ExplainIn(BaseModel):
