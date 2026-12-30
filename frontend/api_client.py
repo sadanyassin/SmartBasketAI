@@ -101,6 +101,17 @@ def lines(basket: Basket) -> tuple[list[LineTotal], LineTotal]:
     return [line(x) for x in data["lines"]], line(data["total"])
 
 
+def spoilage_estimate(records: list[dict]) -> dict:
+    """אומדן שיעור פחת מרישומים {purchased, discarded, unit}. מחזיר {"errors": [...], "estimate": {...} או None}.
+    כל החישוב וההמרות ב-Backend; הערכים בתשובה הם מחרוזות כדי לשמור על הדיוק."""
+    return _call("POST", "/spoilage/estimate", json={"records": _plain(records)})
+
+
+def report(basket: Basket) -> str:
+    """טקסט ה-CSV של דוח הרווחיות, כפי שה-Backend בנה אותו מאותם חישובים. סל לא תקין = BackendError."""
+    return _call("POST", "/report", json=_basket(basket))["csv"]
+
+
 def scenario_request(basket: Basket, price_change_pct, buy_change_pct, spoilage_overrides: Optional[dict],
                      method: Optional[str]) -> dict:
     """מה שה-Backend צריך כדי לחשב תרחיש, וגם כדי להסביר אותו."""

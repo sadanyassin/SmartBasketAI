@@ -373,3 +373,48 @@ def test_ai_explanation_for_a_signed_in_user_with_the_fake_service(browser, acco
         expect(pg.get_by_test_id("stException")).to_have_count(0)
     finally:
         context.close()
+
+
+def test_sign_in_report_spoilage_estimate_and_ai_work_together(browser, account_site):
+    context, pg, build = _visitor(browser, account_site)
+
+    def explain():
+        ai = go(pg, "הסבר AI")
+        button(ai, "הסבר את התוצאה").click()
+        return ai
+
+    def report():
+        results = go(pg, "תוצאות וסימולציה")
+        with pg.expect_download() as download:
+            button(results, "הורדת דוח רווחיות").click()
+        return Path(download.value.path()).read_text(encoding="utf-8-sig")
+
+    try:
+        button(build, "טעינת סל הדגמה").click()
+        expect(build.get_by_text("הסל תקין")).to_be_visible()
+        if not button(build, "התחברות").is_visible():
+            build.get_by_text("שמירה וטעינה של סלים").click()
+        _sign_up(build, "בודקת הכול", "all@example.com")
+        expect(explain().get_by_text("הסבר שנוצר על ידי AI")).to_be_visible()
+        assert "20.00" in report()
+
+        build = go(pg, "בניית סל")
+        build.get_by_text("אומדן פחת מנתוני עבר").click()
+        pick = build.get_by_role("combobox", name="מוצר לאומדן פחת")
+        pick.click()
+        pick.press_sequentially("עגבניות")
+        pick.press("Enter")
+        expect(button(build, "הוספת רישום")).to_be_visible()
+        build.get_by_label("כמות שנרכשה").fill("40")
+        build.get_by_label("כמות שנזרקה").fill("10")
+        button(build, "הוספת רישום").click()
+        button(build, "החלת האומדן על עגבניות").click()
+        button(build, "כן, להחיל את האומדן").click()
+        expect(build.get_by_text("הפחת של עגבניות עודכן ל-25%")).to_be_visible()
+
+        assert "25.00" in report()  # הדוח כולל את האומדן
+        ai = explain()  # נתון של המשתמש: לא נשלח ל-AI
+        expect(ai.get_by_text("זמין רק לנתוני ההדגמה")).to_be_visible()
+        expect(pg.get_by_test_id("stException")).to_have_count(0)
+    finally:
+        context.close()

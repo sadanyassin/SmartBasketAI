@@ -200,3 +200,14 @@ def test_own_credit_fee_does_not_matter_when_both_scenarios_are_cash():
     basket.terms = replace(basket.terms, method="cash")
     assert demo_only.check(basket, None) is None
     assert demo_only.check(basket, "credit") == demo_only.NOT_DEMO
+
+
+# --- יחד עם הפיצ'רים של הקבוצה: אומדן פחת ודוח ---
+
+def test_an_applied_spoilage_estimate_is_user_data_and_is_not_sent(accounts, fake_ai):
+    estimate = api.spoilage_estimate([{"purchased": Dec(40), "discarded": Dec(10), "unit": "יחידה"}])["estimate"]
+    basket = _changed("spoilage", Dec(estimate["rate"]), index=2)  # כמו "החלת האומדן" על העגבניות
+    basket.items[2].spoilage_tag = "הערכה"
+    res = api.explain(_request(basket), _token())
+    assert res["ai"] is False and res["error"] == demo_only.NOT_DEMO and fake_ai.requests == []
+    assert "25.00" in api.report(basket)  # הדוח כן כולל את הנתונים של המשתמש: הוא לא נשלח לאף אחד
