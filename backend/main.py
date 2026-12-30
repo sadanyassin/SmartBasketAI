@@ -26,6 +26,7 @@ from core import advice, storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
 from core.calculations import BasketResult, LineTotal, compute, line_totals
 from core.catalog import load_catalog
+from core.report import build_report
 from core.scenarios import compare, make_alternative
 from core.validation import validate_basket
 
@@ -138,6 +139,18 @@ def lines(basket: BasketIn) -> dict:
     """סכום לכל מוצר וסה"כ. לא דורש סל תקין: בשורה שחסר בה נתון הסכום הוא null."""
     items, total = line_totals(basket.to_basket().items)
     return {"lines": [_result(line) for line in items], "total": _result(total)}
+
+
+@app.post("/report")
+def report(basket: BasketIn) -> dict:
+    """דוח הרווחיות כטקסט CSV. נוצר בזיכרון ומוחזר, לא נשמר ולא נשלח לשום מקום. סל לא תקין = 422."""
+    b = basket.to_basket()
+    if not b.items:
+        raise HTTPException(422, "אין סל להפקת דוח.")
+    try:
+        return {"csv": build_report(b)}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @app.post("/scenario")

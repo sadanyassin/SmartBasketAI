@@ -44,6 +44,22 @@ def _profit_breakdown(base) -> None:
     )
 
 
+REPORT_NOTE = ("קובץ CSV שנפתח באקסל, עם הסל והסכומים שמופיעים כאן. הרווח התרומתי המשוער אינו רווח נקי. "
+               "הקובץ יורד למחשב שלכם בלבד ואינו נשמר באפליקציה.")
+
+
+def _report_download(basket: Basket) -> None:
+    """כפתור הורדת הדוח. הטקסט נבנה ב-Backend; כאן רק מקודדים אותו ל-UTF-8 עם BOM, כדי שאקסל יציג עברית."""
+    try:
+        data = api.report(basket).encode("utf-8-sig")
+    except api.BackendError as e:
+        st.warning(f"אי אפשר להפיק דוח כרגע: {e}")
+        return
+    st.download_button("הורדת דוח רווחיות", data, file_name="smartbasket-profitability-report.csv",
+                       mime="text/csv", key="download_report")
+    st.caption(REPORT_NOTE)
+
+
 def _profit_words(x: Decimal) -> str:
     """רווח או הפסד במילים; סימן מינוס מוצג הפוך בטקסט מימין לשמאל."""
     return f"{'הפסד' if round2(x) < 0 else 'רווח'} של {ui.money(abs(x))}"
@@ -93,6 +109,7 @@ def render(basket: Basket, errors: list[str]) -> None:
     c[2].markdown(ui.card("עמלת אשראי", ui.money(base.fee), fee_sub), unsafe_allow_html=True)
 
     _profit_breakdown(base)
+    _report_download(basket)
 
     with st.expander("פירוט המוצרים ורמת הוודאות של כל נתון"):
         rows = []
