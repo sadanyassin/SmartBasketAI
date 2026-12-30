@@ -97,3 +97,47 @@ def install(setattr_):
     for name in ("save_basket", "list_baskets", "load_basket", "update_basket", "delete_basket"):
         setattr_(storage, name, getattr(store, name))
     return neon, store
+
+
+class FakeOpenAI:
+    """שירות OpenAI מדומה מאחורי הספרייה האמיתית: בודקים את הבקשה שנשלחת, בלי רשת ובלי חיוב."""
+
+    def __init__(self):
+        self.requests: list[dict] = []
+        self.reply = None      # None = תשובה תקינה שנבנית מהמספרים שנשלחו
+        self.status = 200
+        self.state = "completed"
+
+    def _handle(self, request):
+        import httpx2
+
+        body = json.loads(request.content)
+        self.requests.append(body)
+        if self.status != 200:
+            return httpx2.Response(self.status, json={"error": {"message": "fake"}}, request=request)
+        text = self.reply
+        if text is None:
+            payload = json.loads(body["input"][body["input"].index("{"):])
+            text = (f"תשובה מדומה: הרווח התרומתי המשוער הוא {payload['base']['profit']} ₪. "
+                    "כדאי לבדוק שינוי אחד בפחת. זה אומדן ולא רווח נקי.")
+        return httpx2.Response(200, request=request, json={
+            "id": "resp_fake", "object": "response", "created_at": 0, "model": body["model"], "status": self.state,
+            "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
+            "output": [{"type": "message", "id": "msg_fake", "role": "assistant", "status": "completed",
+                        "content": [{"type": "output_text", "text": text, "annotations": []}]}]})
+
+    def client(self, api_key):
+        import httpx2
+        from openai import OpenAI
+
+        return OpenAI(api_key=api_key, max_retries=0,
+                      http_client=httpx2.Client(transport=httpx2.MockTransport(self._handle)))
+
+
+def install_ai(setattr_):
+    """מחליף את הרשת של שירות ה-AI. המפתח בנפרד: משתנה הסביבה OPENAI_API_KEY (מזויף)."""
+    from backend.ai import llm_client
+
+    fake = FakeOpenAI()
+    setattr_(llm_client, "_client", fake.client)
+    return fake

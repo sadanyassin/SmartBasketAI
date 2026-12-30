@@ -1,9 +1,10 @@
 """מפעיל את ה-Backend לבדיקות E2E בלי secrets.toml, כדי שלא ייגעו במסד או במפתח AI אמיתיים.
 
-עם --fake-accounts: התחברות ושמירה פועלות מול תחליפים בזיכרון (tests/fakes.py), בלי רשת.
+עם --fake-accounts: התחברות, שמירה ו-AI פועלים מול תחליפים (tests/fakes.py), בלי רשת.
 
 הרצה (מתוך e2e_smoke.py בלבד):  python -m e2e.run_backend <port> [--fake-accounts]
 """
+import os
 import sys
 from pathlib import Path
 
@@ -16,4 +17,6 @@ if "--fake-accounts" in sys.argv:
     from tests import fakes
 
     fakes.install(setattr)
+    fakes.install_ai(setattr)  # גם שירות ה-AI מדומה, עם מפתח מזויף
+    os.environ["OPENAI_API_KEY"] = "fake-key-for-e2e"
 uvicorn.run(main.app, host="127.0.0.1", port=int(sys.argv[1]))

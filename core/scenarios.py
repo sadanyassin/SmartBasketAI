@@ -5,8 +5,8 @@ import copy
 from decimal import Decimal
 from typing import Optional
 
-from .calculations import D, BasketResult, compute
-from .models import TAG_ESTIMATE, Basket
+from .calculations import D, BasketResult, compute, round2
+from .models import CASH, CREDIT, TAG_ESTIMATE, Basket
 
 
 def make_alternative(
@@ -32,6 +32,27 @@ def make_alternative(
     if method:
         alt.terms.method = method
     return alt
+
+
+def describe_change(basket: Basket, price_change_pct=Decimal("0"), buy_change_pct=Decimal("0"),
+                    spoilage_overrides: dict | None = None, method: str | None = None) -> str:
+    """מה נבדק בתרחיש החלופי, במילים. נבנה מהפרמטרים, ולא מטקסט שהלקוח שולח."""
+    changes = []
+    if price_change_pct:
+        changes.append(f"שינוי מחירי מכירה ב-{float(price_change_pct):+g}%")
+    if buy_change_pct:
+        changes.append(f"שינוי מחירי הקנייה מהספקים ב-{float(buy_change_pct):+g}%")
+    for index, spoilage in (spoilage_overrides or {}).items():
+        if not 0 <= index < len(basket.items):
+            continue
+        item = basket.items[index]
+        before, after = float(round2(item.spoilage * 100)), float(round2(spoilage * 100))
+        if before != after:
+            changes.append(f"פחת {item.name[:40]} מ-{before:g}% ל-{after:g}% (הנחת סימולציה)")
+    if method and method != basket.terms.method:
+        names = {CREDIT: "אשראי", CASH: "מזומן"}
+        changes.append(f"אמצעי תשלום: {names[method]} במקום {names[basket.terms.method]}")
+    return "; ".join(changes) or "לא נבדק שינוי (התרחיש החלופי זהה לבסיס)"
 
 
 def compare(base: BasketResult, alt: BasketResult) -> dict[str, Decimal]:

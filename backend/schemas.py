@@ -45,7 +45,6 @@ class ScenarioIn(BaseModel):
     buy_change_pct: Decimal = Decimal("0")
     spoilage_overrides: Optional[dict[int, Decimal]] = None
     method: Optional[Method] = None
-    change_tested: str = ""
 
 
 class QuoteIn(BaseModel):
@@ -89,7 +88,3 @@ class SignInIn(BaseModel):
 
 class SignUpIn(SignInIn):
     name: str = ""
-
-
-class ExplainIn(BaseModel):
-    payload: dict

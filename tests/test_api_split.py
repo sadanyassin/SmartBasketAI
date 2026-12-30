@@ -36,11 +36,11 @@ def test_api_result_is_identical_to_direct_calculation(basket):
 
 def test_scenario_matches_direct_calculation():
     basket = stitch_basket()
-    base, alt, delta, payload = api.scenario(basket, -30, 0, {2: Dec("0.10")}, "cash", "בדיקה")
+    base, alt, delta, payload = api.scenario(api.scenario_request(basket, -30, 0, {2: Dec("0.10")}, "cash"))
     expected = compute(make_alternative(basket, Dec(-30), {2: Dec("0.10")}, "cash"))
     assert base == compute(basket) and alt == expected
     assert delta["profit"] == expected.profit - base.profit
-    assert payload["change_tested"] == "בדיקה"
+    assert "-30%" in payload["change_tested"] and "מזומן" in payload["change_tested"]
 
 
 def test_validation_errors_pass_through_and_invalid_basket_is_never_computed():
@@ -64,15 +64,8 @@ def test_catalog_is_the_same_table():
 
 
 def test_explain_without_key_is_labelled_not_ai():
-    *_, payload = api.scenario(stitch_basket(), 0, 0, None, None, "ללא שינוי")
-    res = api.explain(payload)
+    res = api.explain(api.scenario_request(stitch_basket(), 0, 0, None, None))
     assert res["ai"] is False and res["error"] and res["text"]
-
-
-def test_explain_rejects_extra_fields(backend_in_process):
-    *_, payload = api.scenario(stitch_basket(), 0, 0, None, None, "")
-    bad = {**payload, "customer": "x"}
-    assert backend_in_process.post("/explain", json={"payload": bad}).status_code == 422
 
 
 def test_api_docs_are_not_exposed(backend_in_process):
@@ -94,7 +87,7 @@ def test_clear_message_when_backend_is_down(monkeypatch):
 
 def test_frontend_does_not_calculate():
     """ה-Frontend מייבא מ-core רק טיפוסים, עיגול להצגה והמרת טבלה - לא חישוב, בדיקות קלט או AI."""
-    forbidden_modules = ("backend", "core.storage", "core.scenarios", "core.advice", "core.catalog", "core.validation", "anthropic")
+    forbidden_modules = ("backend", "core.storage", "core.scenarios", "core.advice", "core.catalog", "core.validation", "anthropic", "openai")
     forbidden_names = {"compute"}
     for path in (ROOT / "frontend").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"))):

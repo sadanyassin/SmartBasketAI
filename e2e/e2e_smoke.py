@@ -46,8 +46,8 @@ def _start(args: list[str], health_url: str, env: dict) -> subprocess.Popen:
 
 
 def _env(backend_url: str) -> dict:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "NEON_")) and k != "DATABASE_URL"}
-    env.update(BACKEND_URL=backend_url, ANTHROPIC_BASE_URL="http://127.0.0.1:9")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "OPENAI_", "NEON_")) and k != "DATABASE_URL"}
+    env.update(BACKEND_URL=backend_url, OPENAI_BASE_URL="http://127.0.0.1:9")
     return env
 
 
@@ -352,3 +352,24 @@ def test_two_users_see_only_their_own_baskets(browser, account_site):
     finally:
         first_context.close()
         second_context.close()
+
+
+def test_ai_explanation_for_a_signed_in_user_with_the_fake_service(browser, account_site):
+    context, pg, build = _visitor(browser, account_site)
+    try:
+        button(build, "טעינת סל הדגמה").click()
+        expect(build.get_by_text("הסל תקין")).to_be_visible()
+        ai = go(pg, "הסבר AI")
+        button(ai, "הסבר את התוצאה").click()
+        expect(ai.get_by_text("הסבר מבוסס כללים - לא AI").first).to_be_visible()  # אורח
+        build = go(pg, "בניית סל")
+        if not button(build, "התחברות").is_visible():
+            build.get_by_text("שמירה וטעינה של סלים").click()
+        _sign_up(build, "בודקת הסבר", "ai@example.com")
+        ai = go(pg, "הסבר AI")
+        button(ai, "הסבר את התוצאה").click()
+        expect(ai.get_by_text("הסבר שנוצר על ידי AI")).to_be_visible()
+        expect(ai.get_by_text("תשובה מדומה")).to_be_visible()
+        expect(pg.get_by_test_id("stException")).to_have_count(0)
+    finally:
+        context.close()

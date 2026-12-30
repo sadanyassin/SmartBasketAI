@@ -123,19 +123,9 @@ def render(basket: Basket, errors: list[str]) -> None:
     alt_method = CREDIT if alt_label == "אשראי" else CASH
 
     overrides = {idx: D(new_pct) / Decimal(100)} if abs(new_pct - cur_pct) > 1e-9 else None
-    changes = []
-    if price_change:
-        changes.append(f"שינוי מחירי מכירה ב-{price_change:+d}%")
-    if buy_change:
-        changes.append(f"שינוי מחירי הקנייה מהספקים ב-{buy_change:+d}%")
-    if overrides:
-        changes.append(f"פחת {item.name} מ-{cur_pct:g}% ל-{new_pct:g}% (הנחת סימולציה)")
-    if alt_method != basket.terms.method:
-        changes.append(f"אמצעי תשלום: {'אשראי' if alt_method == CREDIT else 'מזומן'} במקום "
-                       f"{'אשראי' if basket.terms.method == CREDIT else 'מזומן'}")
-    change_text = "; ".join(changes) if changes else "לא נבדק שינוי (התרחיש החלופי זהה לבסיס)"
-    _, alt, d, payload = api.scenario(basket, price_change, buy_change, overrides, alt_method, change_text)
-    st.write(f"**מה נבדק:** {change_text}")
+    request = api.scenario_request(basket, price_change, buy_change, overrides, alt_method)
+    _, alt, d, payload = api.scenario(request)
+    st.write(f"**מה נבדק:** {payload['change_tested']}")
     st.markdown(gauge_html(alt, "תרחיש חלופי"), unsafe_allow_html=True)
 
     table = pd.DataFrame({
@@ -159,3 +149,4 @@ def render(basket: Basket, errors: list[str]) -> None:
     st.markdown(chart_summary(base, alt))
 
     st.session_state["scenario_payload"] = payload
+    st.session_state["scenario_request"] = request

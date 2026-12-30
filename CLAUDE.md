@@ -12,10 +12,10 @@ The MVP is built (Streamlit app, calculations, validation, scenarios, AI explana
 - Run tests: `.\.venv\Scripts\python.exe -m pytest -q`
 - Saving baskets (optional): `DATABASE_URL` in the same secrets file or as an environment variable. Without it the app works and saving is off.
 - Copy the base data to Neon after a change in `data/`: `.\.venv\Scripts\python.exe -m scripts.load_data_to_neon` (reads `DATABASE_URL` from the environment only)
-- AI key: `ANTHROPIC_API_KEY` in `.streamlit/secrets.toml` (git-ignored; copy from `secrets.toml.example`) or as an environment variable. Never commit a key.
+- AI key: `OPENAI_API_KEY` in `.streamlit/secrets.toml` (git-ignored; copy from `secrets.toml.example`) or as an environment variable, for the backend only. Never commit a key.
 
 ### Layout
-`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog, storage) · `backend/` FastAPI API (`main.py`, `schemas.py`, `auth.py`, `ai/`) · `frontend/` Streamlit (`app.py`, `api_client.py`, `ui/` one module per tab) · `data/` (demo catalog, suppliers, tax tips) · `scripts/` · `tests/`. The frontend only displays: it gets every calculation and every saved basket from the backend (`BACKEND_URL`, default `http://127.0.0.1:8000`), and a test enforces this. Only the backend reads `DATABASE_URL` and the AI key. The AI provider in `backend/ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
+`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog, storage) · `backend/` FastAPI API (`main.py`, `schemas.py`, `auth.py`, `ai/`) · `frontend/` Streamlit (`app.py`, `api_client.py`, `ui/` one module per tab) · `data/` (demo catalog, suppliers, tax tips) · `scripts/` · `tests/`. The frontend only displays: it gets every calculation and every saved basket from the backend (`BACKEND_URL`, default `http://127.0.0.1:8000`), and a test enforces this. Only the backend reads `DATABASE_URL` and the AI key. The AI provider in `backend/ai/llm_client.py` is OpenAI (Responses API, `gpt-6-luna`, overridable by `SMARTBASKET_LLM_MODEL`), subject to the lecturer's approval. `/explain` takes the basket and scenario parameters, never computed values or free text from the client. Model answers are for signed-in users only, rate limited (`backend/ai/limits.py`), and hidden if they contain a number that was not sent (`backend/ai/guard.py`). Tests use a fake service; never call the real one from a test.
 
 The source of truth is the product spec (Hebrew, v2.0) that the team supplied. This file condenses the parts that constrain the code.
 
@@ -117,4 +117,4 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 - Tax tips are general information for one tax year, never tax advice. Recheck the figures every year.
 - Every suggestion keeps its source link. Illustrations in `frontend/ui/art.py` are original SVG.
 
-**Open decisions:** which AI service to use and how to connect to it, export, extra cost types, whether the public site must fully meet Israeli Standard 5568, and the accessibility contact details (still missing from the statement in the app).
+**Open decisions:** the lecturer's approval of OpenAI, export, extra cost types, whether the public site must fully meet Israeli Standard 5568, and the accessibility contact details (still missing from the statement in the app).

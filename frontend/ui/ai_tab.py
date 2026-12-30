@@ -7,6 +7,7 @@ import json
 import streamlit as st
 
 from frontend import api_client as api
+from frontend.ui import account
 from frontend.ui.build_basket import empty_state, has_basket_items
 
 FALLBACK_LABEL = "הסבר מבוסס כללים - לא AI"
@@ -34,14 +35,23 @@ def render() -> None:
 
     st.write("ההסבר מבוסס רק על המספרים שכבר חושבו בלשונית התוצאות. המודל לא מחשב מחדש ולא מוסיף נתונים.")
     with st.expander("מה נשלח לשירות ה-AI?"):
-        st.caption("רק ערכים מחושבים ורשימת נתונים מסומנים כהערכה או הדגמה. אין פרטי לקוחות או פרטים אישיים.")
+        st.caption("רק ערכים מחושבים ורשימת נתונים מסומנים כהערכה או הדגמה, כולל שמות המוצרים. "
+                   "אין פרטי לקוחות או פרטים אישיים. אל תכתבו פרטים אישיים בשם של מוצר.")
         st.code(json.dumps(payload, ensure_ascii=False, indent=2), language=None)  # בלי צבעי קוד: הם בהירים מדי לקריאה
+
+    if not account.token() and api.storage_enabled():
+        st.info("הסבר של מודל AI זמין למשתמשים מחוברים. מתחברים בלשונית \"בניית סל\", באזור \"שמירה וטעינה "
+                "של סלים\". בלי חשבון מוצג הסבר מבוסס כללים, שמסומן כ\"לא AI\".")
 
     key = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     if st.button("הסבר את התוצאה", type="primary"):
         with st.spinner("מכין הסבר..."):
             try:
-                st.session_state["ai_result"] = {"key": key, **api.explain(payload)}
+                st.session_state["ai_result"] = {
+                    "key": key, **api.explain(st.session_state["scenario_request"], account.token())}
+            except api.AuthRequired as e:  # החיבור פג: מנתקים, והסל שעל המסך נשאר
+                account.forget()
+                st.error(str(e))
             except api.BackendError as e:
                 st.error(str(e))
 

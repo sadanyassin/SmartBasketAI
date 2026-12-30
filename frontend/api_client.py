@@ -17,7 +17,7 @@ from core.models import Basket
 
 DEFAULT_URL = "http://127.0.0.1:8000"
 TIMEOUT_SECONDS = 15.0
-EXPLAIN_TIMEOUT_SECONDS = 200.0  # שירות ה-AI עשוי לקחת זמן
+EXPLAIN_TIMEOUT_SECONDS = 90.0  # שירות ה-AI עשוי לקחת זמן (וה-Backend מנסה פעמיים)
 STORAGE_TIMEOUT_SECONDS = 40.0  # שמירה פונה למסד כמה פעמים
 MAX_BASKET_NAME = 80  # כמו ב-core/storage.py, ובדיקה שומרת שלא ייפרדו
 UNAVAILABLE = "השרת של האפליקציה לא זמין כרגע. נסו לרענן את הדף בעוד רגע."
@@ -47,7 +47,7 @@ def _call(method: str, path: str, token: Optional[str] = None, **kwargs):
         kwargs["headers"] = {"Authorization": f"Bearer {token}"}
     try:
         response = _http_client().request(method, path, **kwargs)
-        if path.startswith(("/baskets", "/auth")) and response.status_code in (400, 401, 404, 429, 503):
+        if path.startswith(("/baskets", "/auth", "/explain")) and response.status_code in (400, 401, 404, 429, 503):
             error = AuthRequired if response.status_code == 401 and token else BackendError
             raise error(response.json()["detail"])  # הודעה בעברית מה-Backend
         if response.status_code >= 400:
@@ -101,17 +101,21 @@ def lines(basket: Basket) -> tuple[list[LineTotal], LineTotal]:
     return [line(x) for x in data["lines"]], line(data["total"])
 
 
-def scenario(basket: Basket, price_change_pct, buy_change_pct, spoilage_overrides: Optional[dict],
-             method: Optional[str], change_tested: str):
-    """מחזיר (בסיס, חלופה, הפרשים, המידע להסבר ה-AI)."""
-    data = _call("POST", "/scenario", json=_plain({
+def scenario_request(basket: Basket, price_change_pct, buy_change_pct, spoilage_overrides: Optional[dict],
+                     method: Optional[str]) -> dict:
+    """מה שה-Backend צריך כדי לחשב תרחיש, וגם כדי להסביר אותו."""
+    return _plain({
         "basket": asdict(basket),
         "price_change_pct": Decimal(price_change_pct),
         "buy_change_pct": Decimal(buy_change_pct),
         "spoilage_overrides": spoilage_overrides,
         "method": method,
-        "change_tested": change_tested,
-    }))
+    })
+
+
+def scenario(request: dict):
+    """מחזיר (בסיס, חלופה, הפרשים, המידע להסבר ה-AI)."""
+    data = _call("POST", "/scenario", json=request)
     delta = {k: Decimal(v) for k, v in data["delta"].items()}
     return _result(data["base"]), _result(data["alternative"]), delta, data["payload"]
 
@@ -173,5 +177,5 @@ def delete_basket(token: str, basket_id: int) -> None:
     _call("DELETE", f"/baskets/{int(basket_id)}", token=token, timeout=STORAGE_TIMEOUT_SECONDS)
 
 
-def explain(payload: dict) -> dict:
-    return _call("POST", "/explain", json={"payload": payload}, timeout=EXPLAIN_TIMEOUT_SECONDS)
+def explain(request: dict, token: Optional[str] = None) -> dict:
+    return _call("POST", "/explain", token, json=request, timeout=EXPLAIN_TIMEOUT_SECONDS)

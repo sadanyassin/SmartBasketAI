@@ -6,6 +6,7 @@ from core.models import TAG_ENTERED, Basket
 
 ALLOWED_KEYS = {"payment_method", "base", "alternative", "delta", "change_tested", "estimated_fields"}
 RESULT_KEYS = {"revenue", "cost", "fee", "profit", "break_even", "status"}
+MAX_NAME = 40  # שם מוצר הוא טקסט חופשי: נשלח ממנו רק מה שצריך לזיהוי
 
 
 def _res(r: BasketResult) -> dict:
@@ -25,7 +26,7 @@ def estimated_fields(basket: Basket) -> list[str]:
     for it in basket.items:
         for label, tag in (("מחיר קנייה", it.buy_tag), ("מחיר מכירה", it.sell_tag), ("פחת", it.spoilage_tag)):
             if tag != TAG_ENTERED:
-                out.append(f"{label} - {it.name} ({tag})")
+                out.append(f"{label} - {it.name[:MAX_NAME]} ({tag})")
     if basket.terms.method == "credit" and basket.terms.tag != TAG_ENTERED:
         out.append(f"תנאי עמלת אשראי ({basket.terms.tag})")
     return out
