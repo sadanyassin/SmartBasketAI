@@ -55,6 +55,8 @@ Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · loca
 - The **fixed credit fee F is charged once per basket**, never per item.
 - Label the result **"רווח תרומתי משוער" (estimated contribution margin)**, never net profit.
 
+- **Unit of measure** (`BasketItem.unit`): יחידה, ק"ג or גרם. For both weight units the price is **per kg**; formulas use `priced_qty` (grams / 1000), never raw `qty`. Changing the unit converts price and quantity with the mock package weight (`convert_row` in `core/basket_io.py`); a user-entered price converted this way is tagged "הערכה". Baskets saved without a unit load as יחידה.
+
 ### Formulas
 - Revenue: `R = Σ sell_price_i × qty_i`
 - Effective unit cost: `C_i / (1 − d_i)`, where `0 ≤ d_i < 1`; basket cost `K = Σ C_i/(1−d_i) × qty_i`
@@ -72,7 +74,7 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 - Every input value carries a certainty tag: **"הוזן" (entered) / "הערכה" (estimate) / "הדגמה" (demo)**. Show it next to the value. Never present an estimate as fact.
 - A missing buy price means **no profit is computed for that item**. Show the gap instead of making up a number. Only demo mode may show a simulated price, and it must be marked as demo.
-- A missing sell price must be filled in before the calculation runs. Quantity must be positive. Spoilage must be in `[0, 1)`. Invalid or missing values must never pass silently into a calculation.
+- A missing sell price must be filled in before the calculation runs. Quantity must be positive, and whole when sold by unit. Spoilage must be in `[0, 1)`. Invalid or missing values must never pass silently into a calculation.
 - The example spoilage defaults by category (fresh 10%, shelf 0%) are **illustrative only**. They are not verified industry data, so label them that way.
 - The demo catalog holds 10–15 mock products.
 

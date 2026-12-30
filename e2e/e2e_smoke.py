@@ -236,6 +236,27 @@ def test_accessible_row_form_edits_the_basket(page):
     expect(gauges(page).first).not_to_contain_text("7.38 ₪")
 
 
+def test_buying_by_grams_updates_price_and_total(page):
+    load_demo(page)
+    build = panel(page)
+    build.get_by_text("עריכת הסל בשדות רגילים").click()
+    unit, grams = build.get_by_role("combobox", name="יחידת מידה"), page.get_by_role("option", name="גרם", exact=True)
+    for _ in range(5):  # לחיצה בזמן שהאזור עוד נפתח באנימציה סוגרת מיד את התפריט
+        unit.click()
+        page.wait_for_timeout(500)
+        if grams.is_visible():
+            break
+    grams.click()
+    qty = build.get_by_role("spinbutton", name="כמות")
+    expect(qty).to_have_value("750")  # לחם: אריזה של 0.75 ק"ג, ולכן 8 ₪ לק"ג
+    qty.fill("500")
+    qty.press("Enter")
+    button(build, "שמירת המוצר").click()
+    line = build.get_by_role("row").filter(has_text="500 גרם")
+    expect(line).to_contain_text("4.00 ₪")
+    expect(build.locator(".sb-card").first).to_contain_text("35.00 ₪")
+
+
 def test_saving_is_off_without_a_database_address(page):
     build = go(page, "בניית סל")
     build.get_by_text("שמירה וטעינה של סלים").click()

@@ -24,7 +24,7 @@ from backend.schemas import (BasketIn, ExplainIn, RankIn, SaveBasketIn, Scenario
                              UpdateBasketIn)
 from core import storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
-from core.calculations import BasketResult, compute
+from core.calculations import BasketResult, LineTotal, compute, line_totals
 from core.catalog import load_catalog
 from core.scenarios import compare, make_alternative
 from core.validation import validate_basket
@@ -102,7 +102,7 @@ async def _invalid_request(request: Request, error: RequestValidationError):
     return await request_validation_exception_handler(request, error)
 
 
-def _result(r: BasketResult) -> dict:
+def _result(r: BasketResult | LineTotal) -> dict:
     return {k: str(v) if isinstance(v, Decimal) else v for k, v in asdict(r).items()}
 
 
@@ -131,6 +131,13 @@ def validate(basket: BasketIn) -> dict:
 @app.post("/calculate")
 def calculate(basket: BasketIn) -> dict:
     return _result(_compute(basket.to_basket()))
+
+
+@app.post("/lines")
+def lines(basket: BasketIn) -> dict:
+    """סכום לכל מוצר וסה"כ. לא דורש סל תקין: בשורה שחסר בה נתון הסכום הוא null."""
+    items, total = line_totals(basket.to_basket().items)
+    return {"lines": [_result(line) for line in items], "total": _result(total)}
 
 
 @app.post("/scenario")

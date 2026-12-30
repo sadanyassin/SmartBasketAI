@@ -8,6 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from core.basket_io import format_qty
 from core.calculations import D, round2
 from core.models import CASH, CREDIT, Basket
 from frontend import api_client as api
@@ -98,9 +99,9 @@ def render(basket: Basket, errors: list[str]) -> None:
         for it in basket.items:
             rows.append({
                 "מוצר": it.name,
-                "מחיר קנייה": f"{round2(it.buy_price)} ({it.buy_tag})",
-                "מחיר מכירה": f"{round2(it.sell_price)} ({it.sell_tag})",
-                "כמות": int(it.qty),
+                "מחיר קנייה": f"{round2(it.buy_price)} {ui.price_basis(it.unit)} ({it.buy_tag})",
+                "מחיר מכירה": f"{round2(it.sell_price)} {ui.price_basis(it.unit)} ({it.sell_tag})",
+                "כמות": format_qty(it.qty, it.unit),
                 "פחת": f"{round2(it.spoilage * 100)}% ({it.spoilage_tag})",
             })
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")

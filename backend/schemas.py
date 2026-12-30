@@ -6,7 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, SecretStr
 
-from core.models import CASH, CREDIT, TAG_ENTERED, Basket, BasketItem, PaymentTerms
+from core.models import CASH, CREDIT, TAG_ENTERED, UNIT_PIECE, Basket, BasketItem, PaymentTerms
 
 Method = Literal["cash", "credit"]
 assert (CASH, CREDIT) == ("cash", "credit")
@@ -21,6 +21,7 @@ class ItemIn(BaseModel):
     buy_tag: str = TAG_ENTERED
     sell_tag: str = TAG_ENTERED
     spoilage_tag: str = TAG_ENTERED
+    unit: str = UNIT_PIECE  # יחידה לא מוכרת נתפסת ב-validate_basket, עם הודעה בעברית
 
 
 class TermsIn(BaseModel):

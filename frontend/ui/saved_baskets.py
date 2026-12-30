@@ -7,7 +7,7 @@ import json
 import pandas as pd
 import streamlit as st
 
-from core.basket_io import COLUMNS
+from core.basket_io import COLUMNS, normalize_df
 from frontend import api_client as api
 from frontend.ui import account
 
@@ -19,7 +19,7 @@ def basket_to_data(df: pd.DataFrame, payment: dict) -> dict:
 
 
 def data_to_df(data: dict) -> pd.DataFrame:
-    return pd.DataFrame(data["rows"], columns=COLUMNS)
+    return normalize_df(pd.DataFrame(data["rows"], columns=COLUMNS))
 
 
 def _current_data() -> dict:

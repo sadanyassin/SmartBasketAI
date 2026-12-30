@@ -12,7 +12,7 @@ from typing import Optional
 import httpx
 import pandas as pd
 
-from core.calculations import BasketResult
+from core.calculations import BasketResult, LineTotal
 from core.models import Basket
 
 DEFAULT_URL = "http://127.0.0.1:8000"
@@ -90,6 +90,15 @@ def validate(basket: Basket) -> list[str]:
 
 def calculate(basket: Basket) -> BasketResult:
     return _result(_call("POST", "/calculate", json=_basket(basket)))
+
+
+def lines(basket: Basket) -> tuple[list[LineTotal], LineTotal]:
+    """הסכום של כל מוצר והסה"כ. None = חסר נתון בשורה."""
+    def line(data: dict) -> LineTotal:
+        return LineTotal(**{k: None if v is None else Decimal(v) for k, v in data.items()})
+
+    data = _call("POST", "/lines", json=_basket(basket))
+    return [line(x) for x in data["lines"]], line(data["total"])
 
 
 def scenario(basket: Basket, price_change_pct, buy_change_pct, spoilage_overrides: Optional[dict],
