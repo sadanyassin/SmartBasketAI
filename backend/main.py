@@ -21,8 +21,8 @@ from backend.ai.fallback import rule_based_explanation
 from backend.ai.llm_client import LLMUnavailable, explain
 from backend.ai.payload import ALLOWED_KEYS, build_payload
 from backend.schemas import (BasketIn, ExplainIn, RankIn, SaveBasketIn, ScenarioIn, SignInIn, SignUpIn,
-                             UpdateBasketIn)
-from core import storage
+                             TaxIn, UpdateBasketIn)
+from core import advice, storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
 from core.calculations import BasketResult, LineTotal, compute, line_totals
 from core.catalog import load_catalog
@@ -160,21 +160,31 @@ def suppliers() -> dict:
     return {**load_suppliers(), "supply_groups": list(SUPPLY_GROUPS)}
 
 
+def _basket_and_groups(body: TaxIn) -> tuple:
+    """הסל (או None) והסוג של כל מוצר: מהקטלוג, ולמוצרים אחרים לפי מה שהמשתמש בחר."""
+    table = load_catalog()
+    groups = {**body.groups, **dict(zip(table["name"], table["supply_group"]))}
+    return (body.basket.to_basket() if body.basket else None), groups
+
+
 @app.post("/suppliers/rank")
 def suppliers_rank(body: RankIn) -> list[dict]:
-    table = load_catalog()
-    groups = dict(zip(table["name"], table["supply_group"]))
-    basket = body.basket.to_basket() if body.basket else None
+    quotes = {supplier: advice.Quote(**q.model_dump()) for supplier, q in body.quotes.items()}
     try:
-        rows = rank_suppliers(basket, groups, body.discounts)
+        rows = rank_suppliers(*_basket_and_groups(body), quotes)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    return [{**r, "saving": str(r["saving"])} for r in rows]
+    return [{**r, "saving": r["saving"] and {k: str(v) for k, v in r["saving"].items()},
+             "break_even_order": None if r["break_even_order"] is None else str(r["break_even_order"])} for r in rows]
 
 
-@app.get("/tax-tips")
-def tax_tips() -> dict:
-    return {"tax_year": load_tax_tips()["tax_year"], "tips": rank_tax_tips()}
+@app.post("/tax-tips/rank")
+def tax_tips(body: TaxIn) -> dict:
+    try:
+        tips = rank_tax_tips(*_basket_and_groups(body))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    return {"tax_year": load_tax_tips()["tax_year"], "tips": tips}
 
 
 @app.get("/storage")
@@ -219,7 +229,7 @@ def baskets_list(user: dict = Depends(_current_user)) -> list:
 @app.post("/baskets")
 def baskets_save(body: SaveBasketIn, user: dict = Depends(_current_user)) -> dict:
     return {"id": _storage(lambda: storage.save_basket(_database_url(), user["id"], body.name,
-                                                       body.data.model_dump()))}
+                                                       body.data.model_dump(mode="json", exclude_unset=True)))}
 
 
 @app.get("/baskets/{basket_id}")
@@ -230,7 +240,7 @@ def baskets_load(basket_id: int, user: dict = Depends(_current_user)) -> dict:
 @app.put("/baskets/{basket_id}")
 def baskets_update(basket_id: int, body: UpdateBasketIn, user: dict = Depends(_current_user)) -> dict:
     _storage(lambda: storage.update_basket(_database_url(), user["id"], basket_id, body.name,
-                                           body.data.model_dump()))
+                                           body.data.model_dump(mode="json", exclude_unset=True)))
     return {"id": basket_id}
 
 

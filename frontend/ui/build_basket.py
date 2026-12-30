@@ -21,6 +21,7 @@ from frontend.ui import components as ui
 from frontend.ui import row_form, saved_baskets
 from frontend.ui.art import img
 from frontend.ui.navigation import TAB_RESULTS, nav_button
+from frontend.ui.quotes import clear as clear_quotes
 
 DEMO_BASKET_NAMES = ["לחם", "חלב", "עגבניות"]
 DEMO_QTY = {"לחם": 1, "חלב": 2, "עגבניות": 2}
@@ -51,11 +52,14 @@ def has_basket_items() -> bool:
 
 
 def load_demo_basket() -> None:
+    if has_basket_items():
+        clear_quotes()  # ההצעות היו של הסל הקודם
     st.session_state["basket_df"] = demo_basket_df()
     st.session_state["editor_ver"] = _ver() + 1  # מאפס את מצב העורך עם הנתונים החדשים
 
 
 def reset_basket() -> None:
+    clear_quotes()
     st.session_state["basket_df"] = empty_basket_df()
     st.session_state["editor_ver"] = _ver() + 1
 
@@ -107,7 +111,7 @@ class GuardedAction:
 
 
 # אותו אישור משמש את כפתור ההדגמה בלשונית זו, בדף הבית ובמצבי הריק
-LOAD_DEMO_WARNING = "יש כבר מוצרים בסל. טעינת סל ההדגמה תחליף אותם, ואי אפשר יהיה לשחזר. להמשיך?"
+LOAD_DEMO_WARNING = "יש כבר מוצרים בסל. טעינת סל ההדגמה תחליף אותם ותמחק את הצעות הספקים שהזנתם, ואי אפשר יהיה לשחזר. להמשיך?"
 
 START_HINT = ("**איך מתחילים?** בוחרים מוצרים מהקטלוג בתיבת הבחירה ולוחצים \"הוספה לסל\", "
               "או לוחצים \"טעינת סל הדגמה\" כדי לראות דוגמה מוכנה. אפשר גם להוסיף שורה ידנית בטבלה.")

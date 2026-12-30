@@ -141,7 +141,7 @@ def _start_buttons() -> None:
     demo = GuardedAction("home_demo", "נסו עם סל הדגמה", load_demo_basket, LOAD_DEMO_WARNING,
                          "כן, להחליף בסל ההדגמה", DEMO_DONE)
     new = GuardedAction("home_new_basket", "בניית סל חדש", reset_basket,
-                        "יש כבר מוצרים בסל. בניית סל חדש תמחק אותם, ואי אפשר יהיה לשחזר. להמשיך?",
+                        "יש כבר מוצרים בסל. בניית סל חדש תמחק אותם ואת הצעות הספקים שהזנתם, ואי אפשר יהיה לשחזר. להמשיך?",
                         "כן, למחוק ולבנות סל חדש", NEW_BASKET_DONE)
     first, second, _ = st.columns([1, 1, 2])
     with first:

@@ -120,14 +120,17 @@ def suppliers() -> dict:
     return _call("GET", "/suppliers")
 
 
-def rank_suppliers(basket: Optional[Basket], discounts: dict) -> list[dict]:
-    rows = _call("POST", "/suppliers/rank",
-                 json={"basket": _basket(basket) if basket else None, "discounts": discounts})
-    return [{**r, "saving": Decimal(r["saving"])} for r in rows]
+def rank_suppliers(basket: Optional[Basket], quotes: dict[str, dict], groups: Optional[dict] = None) -> list[dict]:
+    """quotes: לכל ספק discount_pct, delivery_fee ו-order_value. groups: סוג של מוצרים שלא בקטלוג."""
+    rows = _call("POST", "/suppliers/rank", json={
+        "basket": _basket(basket) if basket else None, "quotes": _plain(quotes), "groups": groups or {}})
+    return [{**r, "saving": r["saving"] and {k: Decimal(v) for k, v in r["saving"].items()},
+             "break_even_order": None if r["break_even_order"] is None else Decimal(r["break_even_order"])}
+            for r in rows]
 
 
-def tax_tips() -> dict:
-    return _call("GET", "/tax-tips")
+def tax_tips(basket: Optional[Basket] = None, groups: Optional[dict] = None) -> dict:
+    return _call("POST", "/tax-tips/rank", json={"basket": _basket(basket) if basket else None, "groups": groups or {}})
 
 
 def storage_enabled() -> bool:

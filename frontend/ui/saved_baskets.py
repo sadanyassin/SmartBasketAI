@@ -9,7 +9,7 @@ import streamlit as st
 
 from core.basket_io import COLUMNS, normalize_df
 from frontend import api_client as api
-from frontend.ui import account
+from frontend.ui import account, quotes
 
 PAYMENT_KEYS = ("pay_method", "rate_pct", "fixed_fee", "terms_tag")
 
@@ -24,7 +24,7 @@ def data_to_df(data: dict) -> pd.DataFrame:
 
 def _current_data() -> dict:
     payment = {k: st.session_state[k] for k in PAYMENT_KEYS if k in st.session_state}
-    return basket_to_data(st.session_state["last_edited_df"], payment)
+    return {**basket_to_data(st.session_state["last_edited_df"], payment), "quotes": quotes.stored()}
 
 
 def _refresh() -> None:
@@ -58,6 +58,7 @@ def _on_load() -> None:
         for key, value in data["payment"].items():
             if key in PAYMENT_KEYS:
                 st.session_state[key] = value
+        quotes.replace(data.get("quotes"))
     _attempt(action, "הסל נטען.")
 
 
@@ -105,7 +106,7 @@ def _baskets() -> None:
     if saved:
         picked = b.selectbox("בחירת סל שמור", saved, format_func=lambda s: s[1], key="saved_pick")
         load = GuardedAction("saved_load", "טעינת הסל שנבחר", _on_load,
-                             f"יש כבר מוצרים בסל. טעינת \"{_plain(picked[1])}\" תחליף אותם ואת תנאי התשלום. "
+                             f"יש כבר מוצרים בסל. טעינת \"{_plain(picked[1])}\" תחליף אותם, את תנאי התשלום ואת הצעות הספקים. "
                              "אם הסל הנוכחי לא נשמר, אי אפשר יהיה לשחזר אותו. להמשיך?",
                              "כן, לטעון את הסל השמור")
         update = GuardedAction("saved_update", "עדכון הסל שנבחר", _on_update,

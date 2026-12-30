@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from backend import auth
 from core import storage
-from core.advice import rank_suppliers
+from core.advice import Quote, rank_suppliers
 from core.calculations import compute, round2
 from core.catalog import load_catalog
 from core.models import CASH, Basket, PaymentTerms
@@ -55,7 +55,8 @@ def test_supplier_ranking_matches_core():
     catalog = load_catalog()
     groups = dict(zip(catalog["name"], catalog["supply_group"]))
     first = api.suppliers()["suppliers"][0]["id"]
-    assert api.rank_suppliers(basket, {first: 10.0}) == rank_suppliers(basket, groups, {first: 10.0})
+    quote = {"discount_pct": Dec(10), "delivery_fee": Dec(50), "order_value": Dec(1000)}
+    assert api.rank_suppliers(basket, {first: quote}) == rank_suppliers(basket, groups, {first: Quote(**quote)})
 
 
 def test_catalog_is_the_same_table():
