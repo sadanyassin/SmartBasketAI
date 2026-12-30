@@ -67,13 +67,14 @@ class GuardedAction:
     warning: str
     yes_label: str
     done_message: Optional[str] = None
+    always: bool = False  # לבקש אישור גם כשהסל שעל המסך ריק
 
     def button(self, **kwargs) -> None:
         st.button(self.label, key=self.key, on_click=self._request, **kwargs)
 
     def _request(self) -> None:
         st.session_state.pop(DONE_KEY, None)
-        if has_basket_items():
+        if self.always or has_basket_items():
             st.session_state[PENDING_KEY] = self.key  # מבקשים אישור, ולא משנים כלום עדיין
         else:
             self._run()

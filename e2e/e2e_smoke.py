@@ -46,7 +46,7 @@ def _start(args: list[str], health_url: str, env: dict) -> subprocess.Popen:
 
 
 def _env(backend_url: str) -> dict:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_") and k != "DATABASE_URL"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "NEON_")) and k != "DATABASE_URL"}
     env.update(BACKEND_URL=backend_url, ANTHROPIC_BASE_URL="http://127.0.0.1:9")
     return env
 
@@ -254,3 +254,67 @@ def test_backend_down_shows_a_clear_message(browser):
     finally:
         frontend.terminate()
         frontend.wait(timeout=30)
+
+
+# --- חשבונות משתמש: Backend נוסף עם Neon Auth ומסד מדומים ---
+
+@pytest.fixture(scope="module")
+def account_site():
+    api_port, ui_port = _free_port(), _free_port()
+    api_url = f"http://127.0.0.1:{api_port}"
+    processes = []
+    try:
+        processes.append(_start(["e2e.run_backend", str(api_port), "--fake-accounts"],
+                                f"{api_url}/health", _env(api_url)))
+        processes.append(_frontend(ui_port, api_url))
+        yield f"http://127.0.0.1:{ui_port}"
+    finally:
+        for p in processes:
+            p.terminate()
+            p.wait(timeout=30)
+
+
+def _visitor(browser, url):
+    context = browser.new_context(viewport={"width": 1280, "height": 900}, locale="he-IL")
+    pg = context.new_page()
+    pg.goto(url)
+    build = go(pg, "בניית סל")
+    build.get_by_text("שמירה וטעינה של סלים").click()
+    return context, pg, build
+
+
+def _sign_up(build, name, email):
+    build.get_by_test_id("stRadio").get_by_text("הרשמה", exact=True).click()
+    build.get_by_role("textbox", name="שם", exact=True).fill(name)
+    build.get_by_role("textbox", name="מייל").fill(email)
+    build.get_by_label("סיסמה", exact=True).fill("e2e-only-password")
+    button(build, "יצירת חשבון").click()
+    expect(build.get_by_text(f"מחוברים: {name}")).to_be_visible()
+
+
+def test_two_users_see_only_their_own_baskets(browser, account_site):
+    first_context, first, first_build = _visitor(browser, account_site)
+    second_context, second, second_build = _visitor(browser, account_site)
+    try:
+        _sign_up(first_build, "משתמשת א", "a@example.com")
+        button(first_build, "טעינת סל הדגמה").click()
+        expect(first_build.get_by_text("הסל תקין")).to_be_visible()
+        first_build.get_by_role("textbox", name="שם הסל לשמירה").fill("הסל של א")
+        first_build.get_by_role("textbox", name="שם הסל לשמירה").press("Enter")
+        button(first_build, "שמירת הסל").click()
+        expect(first_build.get_by_text("הסל נשמר")).to_be_visible()
+
+        _sign_up(second_build, "משתמשת ב", "b@example.com")
+        button(second_build, "הצגת הסלים השמורים").click()
+        expect(second_build.get_by_text("אין עדיין סלים שמורים")).to_be_visible()
+        expect(second_build.get_by_text("הסל של א")).to_have_count(0)
+
+        button(first_build, "יציאה").click()
+        button(first_build, "כן, לצאת").click()
+        expect(button(first_build, "התחברות")).to_be_visible()
+        expect(button(first_build, "שמירת הסל")).to_have_count(0)
+        for pg in (first, second):
+            expect(pg.get_by_test_id("stException")).to_have_count(0)
+    finally:
+        first_context.close()
+        second_context.close()

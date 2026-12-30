@@ -15,7 +15,7 @@ The MVP is built (Streamlit app, calculations, validation, scenarios, AI explana
 - AI key: `ANTHROPIC_API_KEY` in `.streamlit/secrets.toml` (git-ignored; copy from `secrets.toml.example`) or as an environment variable. Never commit a key.
 
 ### Layout
-`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog, storage) · `backend/` FastAPI API (`main.py`, `schemas.py`, `ai/`) · `frontend/` Streamlit (`app.py`, `api_client.py`, `ui/` one module per tab) · `data/` (demo catalog, suppliers, tax tips) · `scripts/` · `tests/`. The frontend only displays: it gets every calculation and every saved basket from the backend (`BACKEND_URL`, default `http://127.0.0.1:8000`), and a test enforces this. Only the backend reads `DATABASE_URL` and the AI key. The AI provider in `backend/ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
+`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog, storage) · `backend/` FastAPI API (`main.py`, `schemas.py`, `auth.py`, `ai/`) · `frontend/` Streamlit (`app.py`, `api_client.py`, `ui/` one module per tab) · `data/` (demo catalog, suppliers, tax tips) · `scripts/` · `tests/`. The frontend only displays: it gets every calculation and every saved basket from the backend (`BACKEND_URL`, default `http://127.0.0.1:8000`), and a test enforces this. Only the backend reads `DATABASE_URL` and the AI key. The AI provider in `backend/ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
 
 The source of truth is the product spec (Hebrew, v2.0) that the team supplied. This file condenses the parts that constrain the code.
 
@@ -45,7 +45,7 @@ Fixes were applied as Stitch edits. Files downloaded via `download_file` may sti
 
 ## Planned stack (final choice subject to the lecturer)
 
-Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. The backend in the Railway `dev` environment uses the Neon `development` branch (since 2026-12-30). There are no user accounts.
+Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. The backend in the Railway `dev` environment uses the Neon `development` branch (since 2026-12-30). Saving baskets requires an account (Neon Auth, email and password); the rest of the app is open to guests.
 
 ## Domain model and invariants (must hold in code)
 
@@ -94,7 +94,12 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 **Added after the MVP, approved by the lecturer (reported by the team on 2026-12-27):**
 
 1. Saving and loading baskets in Neon (`core/storage.py`, `frontend/ui/saved_baskets.py`, `/baskets` in `backend/main.py`), plus a copy of the base data (`scripts/load_data_to_neon.py`). Rules:
-- There are no user accounts, so everyone who opens the app sees every saved basket. Keep the warning on screen, and never store personal data.
+- Sign-up / sign-in is Neon Auth (Managed Better Auth) through its REST API, only from the backend (`backend/auth.py`, `frontend/ui/account.py`). It needs `NEON_AUTH_BASE_URL` next to `DATABASE_URL`; without both, saving is off.
+- Every `/baskets` request verifies the session with Neon and filters by `owner_id`. Never take the owner from the client. Another user's basket answers "not found".
+- Account baskets live in `user_baskets`. Never put them in `team_baskets`: app versions without accounts list that whole table to everyone. `team_baskets` is kept, unread by the new code.
+- `DATABASE_URL` and `NEON_AUTH_BASE_URL` belong to the backend only. Remaining security limits (no email verification, no password reset, and others) are listed in `README.md`.
+- The `Origin` header is sent because Neon asks for it; it is not a protection. The backend must stay private.
+- Basket names are free text shown to their owner only; still never ask for personal data beyond the account's name and email.
 - `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. A Neon address goes over HTTPS, any other Postgres address (such as Railway) uses `psycopg`. Neon branches: `production` for the site, `development` for local work and Railway `dev`, `testing` for tests.
 - The old Railway Postgres in `dev` is kept, not deleted. To roll back, set the `dev` backend's `DATABASE_URL` to the reference `${{Postgres.DATABASE_URL}}`; baskets saved since the switch exist only in Neon.
 - The app reads its base data from the files in `data/`. The Neon tables are a copy.
