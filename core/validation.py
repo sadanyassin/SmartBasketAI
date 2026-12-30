@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from .models import CREDIT, Basket
+from .models import ALL_UNITS, CREDIT, UNIT_PIECE, Basket
 
 ZERO = Decimal("0")
 ONE = Decimal("1")
@@ -31,8 +31,11 @@ def validate_basket(basket: Basket) -> list[str]:
 
         if it.qty is None or it.qty <= ZERO:
             errors.append(f"{name}: הכמות חייבת להיות מספר חיובי.")
-        elif it.qty != it.qty.to_integral_value():
-            errors.append(f"{name}: הכמות חייבת להיות מספר שלם של יחידות.")
+        elif it.unit == UNIT_PIECE and it.qty != it.qty.to_integral_value():
+            errors.append(f"{name}: הכמות חייבת להיות מספר שלם של יחידות. "
+                          "למכירה לפי משקל בחרו ק\"ג או גרם ביחידת המידה.")
+        if it.unit not in ALL_UNITS:
+            errors.append(f"{name}: יחידת המידה חייבת להיות יחידה, ק\"ג או גרם.")
 
         if it.spoilage is None:
             errors.append(f"{name}: חסר שיעור פחת (0% אם אין פחת).")

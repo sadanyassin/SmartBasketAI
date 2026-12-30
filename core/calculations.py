@@ -38,16 +38,16 @@ def effective_unit_cost(buy_price: Decimal, spoilage: Decimal) -> Decimal:
 
 
 def revenue(items: list[BasketItem]) -> Decimal:
-    return sum((i.sell_price * i.qty for i in items), ZERO)
+    return sum((i.sell_price * i.priced_qty for i in items), ZERO)
 
 
 def basket_cost(items: list[BasketItem]) -> Decimal:
-    return sum((effective_unit_cost(i.buy_price, i.spoilage) * i.qty for i in items), ZERO)
+    return sum((effective_unit_cost(i.buy_price, i.spoilage) * i.priced_qty for i in items), ZERO)
 
 
 def naive_cost(items: list[BasketItem]) -> Decimal:
     """עלות קנייה גולמית Σ C·q, לפני התאמה לפחת. משמשת רק לפירוק התוצאה."""
-    return sum((i.buy_price * i.qty for i in items), ZERO)
+    return sum((i.buy_price * i.priced_qty for i in items), ZERO)
 
 
 def fee(rev: Decimal, terms: PaymentTerms) -> Decimal:
@@ -94,6 +94,22 @@ class BasketResult:
     # פירוק התוצאה (לא נוסחאות רווח חדשות): profit = naive_profit - spoilage_loss - fee
     naive_profit: Decimal  # R - Σ C·q : רווח לפני פחת ועמלות, אינו רווח נקי
     spoilage_loss: Decimal  # K - Σ C·q : חלק מהעלות K שנובע מפחת (כבר כלול ב-cost)
+
+
+@dataclass
+class LineTotal:
+    """הסכומים של שורה אחת בסל. None = חסר או שגוי נתון בשורה, ולכן אין סכום."""
+    revenue: Optional[Decimal]
+    cost: Optional[Decimal]  # כולל פחת, כמו ב-K
+
+
+def line_totals(items: list[BasketItem]) -> tuple[list[LineTotal], LineTotal]:
+    """סכום לכל מוצר וסה"כ לסל, בלי עמלה. שורה שגויה לא מסתירה את האחרות, אבל אז אין סה"כ."""
+    lines = [LineTotal(None, None) if validate_basket(Basket([i])) else LineTotal(revenue([i]), basket_cost([i]))
+             for i in items]
+    if any(line.revenue is None for line in lines):
+        return lines, LineTotal(None, None)
+    return lines, LineTotal(revenue(items), basket_cost(items))
 
 
 def compute(basket: Basket) -> BasketResult:
