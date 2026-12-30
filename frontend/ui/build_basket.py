@@ -25,6 +25,9 @@ from frontend.ui.quotes import clear as clear_quotes
 
 DEMO_BASKET_NAMES = ["לחם", "חלב", "עגבניות"]
 DEMO_QTY = {"לחם": 1, "חלב": 2, "עגבניות": 2}
+# סדר התצוגה בטבלה: מוצר, יחידת מידה, כמות, מחירים ופחת קודם, ואחריהם עמודות הוודאות והקטגוריה
+TABLE_ORDER = [COL_NAME, COL_UNIT, COL_QTY, COL_BUY, COL_SELL, COL_SPOIL, COL_BUY_TAG, COL_SELL_TAG,
+               COL_SPOIL_TAG, COL_CAT]
 PENDING_KEY = "basket_action_pending"  # המפתח של הפעולה שממתינה לאישור המשתמש (או None)
 UNITS_KEY = "editor_units"             # (גרסת העורך, יחידת המידה של כל שורה) כפי שהוצגו לאחרונה
 UNIT_MSG_KEY = "unit_messages"
@@ -220,8 +223,9 @@ def render() -> tuple[Basket, list[str]]:
         num_rows="dynamic",
         width="stretch",
         hide_index=True,
+        column_order=TABLE_ORDER,  # תצוגה בלבד: הנתונים נשארים באותו סדר וכל העמודות נשמרות
         column_config={
-            COL_NAME: st.column_config.TextColumn(COL_NAME),
+            COL_NAME: st.column_config.TextColumn(COL_NAME, pinned=True),  # נשארת במקומה בגלילה אופקית
             COL_CAT: st.column_config.TextColumn(COL_CAT),
             COL_BUY: st.column_config.NumberColumn(COL_BUY, format="%.2f",
                                                    help="ליחידה, או לק\"ג במכירה לפי משקל. חסר מחיר קנייה = לא מחושב רווח"),
