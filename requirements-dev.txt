@@ -1,0 +1,4 @@
+# כלי בדיקה בלבד - לא מותקנים בענן
+-r requirements.txt
+playwright
+pip-audit
