@@ -45,7 +45,7 @@ Fixes were applied as Stitch edits. Files downloaded via `download_file` may sti
 
 ## Planned stack (final choice subject to the lecturer)
 
-Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. The Railway `DEVLOPMENT` environment uses Railway's own Postgres. There are no user accounts.
+Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. The backend in the Railway `dev` environment uses the Neon `development` branch (since 2026-12-30). There are no user accounts.
 
 ## Domain model and invariants (must hold in code)
 
@@ -95,11 +95,12 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 1. Saving and loading baskets in Neon (`core/storage.py`, `frontend/ui/saved_baskets.py`, `/baskets` in `backend/main.py`), plus a copy of the base data (`scripts/load_data_to_neon.py`). Rules:
 - There are no user accounts, so everyone who opens the app sees every saved basket. Keep the warning on screen, and never store personal data.
-- `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. A Neon address goes over HTTPS, any other Postgres address (such as Railway) uses `psycopg`. Neon branches: `production` for the site, `development` for local work, `testing` for tests.
+- `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. A Neon address goes over HTTPS, any other Postgres address (such as Railway) uses `psycopg`. Neon branches: `production` for the site, `development` for local work and Railway `dev`, `testing` for tests.
+- The old Railway Postgres in `dev` is kept, not deleted. To roll back, set the `dev` backend's `DATABASE_URL` to the reference `${{Postgres.DATABASE_URL}}`; baskets saved since the switch exist only in Neon.
 - The app reads its base data from the files in `data/`. The Neon tables are a copy.
 - Loading a saved basket asks before it replaces the current one.
 
-2. A public demo site on Railway. It does not update from GitHub by itself: deploy it by hand after a merge. It needs two services since the frontend/backend split.
+2. A public demo site on Railway. Its `production` service is connected to `main` on GitHub, so assume a merge to `main` deploys it, and coordinate first. It needs two services since the frontend/backend split. The `dev` environment is deployed by hand.
 
 3. The "ספקים" and "תכנון מס" tabs (`core/advice.py`, `frontend/ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
 - Never show a supplier discount or saving unless the user entered a real quote. The fit score is not a price claim.
