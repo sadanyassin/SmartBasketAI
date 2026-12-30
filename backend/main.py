@@ -21,13 +21,14 @@ from backend.ai.fallback import rule_based_explanation
 from backend.ai.llm_client import LLMUnavailable, explain
 from backend.ai.payload import ALLOWED_KEYS, build_payload
 from backend.schemas import (BasketIn, ExplainIn, RankIn, SaveBasketIn, ScenarioIn, SignInIn, SignUpIn,
-                             TaxIn, UpdateBasketIn)
+                             SpoilageEstimateIn, TaxIn, UpdateBasketIn)
 from core import advice, storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
 from core.calculations import BasketResult, LineTotal, compute, line_totals
 from core.catalog import load_catalog
 from core.report import build_report
 from core.scenarios import compare, make_alternative
+from core.spoilage import SpoilageRecord, estimate_spoilage
 from core.validation import validate_basket
 
 SECRETS_PATH = Path(__file__).resolve().parent.parent / ".streamlit" / "secrets.toml"
@@ -151,6 +152,18 @@ def report(basket: BasketIn) -> dict:
         return {"csv": build_report(b)}
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+
+
+@app.post("/spoilage/estimate")
+def spoilage_estimate(body: SpoilageEstimateIn) -> dict:
+    """אומדן שיעור פחת מרישומי נרכש/נזרק שהמשתמש הזין. בלי מצב: לא נשמר, לא פונה למסד ולא ל-AI.
+    נתון חסר או שגוי מחזיר errors בעברית ובלי אומדן."""
+    try:
+        e = estimate_spoilage([SpoilageRecord(**r.model_dump()) for r in body.records])
+    except ValueError as error:
+        return {"errors": str(error).split("\n"), "estimate": None}
+    return {"errors": [], "estimate": {**{k: str(v) if isinstance(v, Decimal) else v for k, v in asdict(e).items()},
+                                       "rate_pct": str(e.rate * 100)}}
 
 
 @app.post("/scenario")

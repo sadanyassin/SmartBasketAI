@@ -18,7 +18,7 @@ from core.models import (ALL_TAGS, ALL_UNITS, CASH, CREDIT, TAG_DEMO, UNIT_PIECE
                          PaymentTerms)
 from frontend import api_client as api
 from frontend.ui import components as ui
-from frontend.ui import row_form, saved_baskets
+from frontend.ui import row_form, saved_baskets, spoilage_estimator
 from frontend.ui.art import img
 from frontend.ui.navigation import TAB_RESULTS, nav_button
 from frontend.ui.quotes import clear as clear_quotes
@@ -281,4 +281,5 @@ def render() -> tuple[Basket, list[str]]:
     else:
         st.success("הסל תקין. אפשר לעבור לתוצאות.")
         nav_button("build_go_results", "מעבר לתוצאות", TAB_RESULTS, type="primary")
+    spoilage_estimator.render(basket, errors)
     return basket, errors
