@@ -8,14 +8,13 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from ai.payload import build_payload
-from core.calculations import D, compute, round2
+from core.calculations import D, round2
 from core.models import CASH, CREDIT, Basket
-from core.scenarios import compare, make_alternative
-from ui import components as ui
-from ui.build_basket import empty_state
-from ui.gauge import gauge_html
-from ui.navigation import TAB_BUILD, nav_button
+from frontend import api_client as api
+from frontend.ui import components as ui
+from frontend.ui.build_basket import empty_state
+from frontend.ui.gauge import gauge_html
+from frontend.ui.navigation import TAB_BUILD, nav_button
 
 
 def _pct(x: Optional[Decimal]) -> str:
@@ -75,7 +74,7 @@ def render(basket: Basket, errors: list[str]) -> None:
         st.session_state.pop("scenario_payload", None)
         return
 
-    base = compute(basket)
+    base = api.calculate(basket)
 
     st.subheader("תרחיש בסיס")
     st.markdown(gauge_html(base, "תרחיש בסיס"), unsafe_allow_html=True)
@@ -123,9 +122,6 @@ def render(basket: Basket, errors: list[str]) -> None:
     alt_method = CREDIT if alt_label == "אשראי" else CASH
 
     overrides = {idx: D(new_pct) / Decimal(100)} if abs(new_pct - cur_pct) > 1e-9 else None
-    alt_basket = make_alternative(basket, D(price_change), overrides, alt_method, D(buy_change))
-    alt = compute(alt_basket)
-
     changes = []
     if price_change:
         changes.append(f"שינוי מחירי מכירה ב-{price_change:+d}%")
@@ -137,10 +133,10 @@ def render(basket: Basket, errors: list[str]) -> None:
         changes.append(f"אמצעי תשלום: {'אשראי' if alt_method == CREDIT else 'מזומן'} במקום "
                        f"{'אשראי' if basket.terms.method == CREDIT else 'מזומן'}")
     change_text = "; ".join(changes) if changes else "לא נבדק שינוי (התרחיש החלופי זהה לבסיס)"
+    _, alt, d, payload = api.scenario(basket, price_change, buy_change, overrides, alt_method, change_text)
     st.write(f"**מה נבדק:** {change_text}")
     st.markdown(gauge_html(alt, "תרחיש חלופי"), unsafe_allow_html=True)
 
-    d = compare(base, alt)
     table = pd.DataFrame({
         "מדד": ["הכנסות", "עלות מתואמת לפחת", "עמלה", "רווח תרומתי משוער", "נקודת איזון להכנסות"],
         "בסיס": [ui.money(x) for x in (base.revenue, base.cost, base.fee, base.profit, base.break_even)],
@@ -161,4 +157,4 @@ def render(basket: Basket, errors: list[str]) -> None:
     st.plotly_chart(fig, width="stretch")
     st.markdown(chart_summary(base, alt))
 
-    st.session_state["scenario_payload"] = build_payload(basket, alt_basket, base, alt, change_text)
+    st.session_state["scenario_payload"] = payload

@@ -1,4 +1,4 @@
-"""לשוניות "ספקים" ו"תכנון מס", והכותרת המאוירת. הדירוג והחישוב נמצאים ב-core/advice.py."""
+"""לשוניות "ספקים" ו"תכנון מס", והכותרת המאוירת. הדירוג והחישוב נעשים ב-Backend."""
 from __future__ import annotations
 
 from html import escape
@@ -6,11 +6,10 @@ from urllib.parse import quote
 
 import streamlit as st
 
-from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
-from core.catalog import load_catalog
 from core.models import Basket
-from ui import art
-from ui.components import money
+from frontend import api_client as api
+from frontend.ui import art
+from frontend.ui.components import money
 
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 TAB_ICONS = ["🏠", "🛒", "📈", "🤝", "🌱", "💡", "♿"]  # לפי סדר הלשוניות ב-app.py
@@ -75,14 +74,14 @@ def render_suppliers(basket: Basket, errors: list[str]) -> None:
     hero("ספקים שכדאי לבקש מהם הצעת מחיר",
          "מדורגים מהמתאים ביותר לפחות. הזינו הנחה שקיבלתם, והדירוג יתעדכן לפי החיסכון בסל.",
          art.truck(), "איור: משאית אספקה עם פירות וירקות טריים")
-    data = load_suppliers()
+    data = api.suppliers()
     st.info(f"המידע נאסף ממקורות פומביים ונבדק ב-{data['checked']}. הספקים לא מפרסמים מחירים, ולכן "
             "הציון מראה התאמה ולא מחיר זול. רק הצעת מחיר אמיתית תראה אם יש חיסכון.")
     valid = None if errors else basket
-    catalog = load_catalog()
+    catalog = api.catalog()
     groups = dict(zip(catalog["name"], catalog["supply_group"]))
     discounts = {s["id"]: st.session_state.get("disc_" + s["id"], 0.0) for s in data["suppliers"]}
-    rows = rank_suppliers(valid, groups, discounts)
+    rows = api.rank_suppliers(valid, discounts)
     if valid is None:
         st.warning("אין עדיין סל תקין, ולכן אי אפשר לחשב חיסכון. הדירוג הוא לפי התאמה בלבד.")
     elif unknown := [i.name for i in valid.items if i.name not in groups]:
@@ -98,7 +97,7 @@ def render_suppliers(basket: Basket, errors: list[str]) -> None:
                                     f'🔎 <b>לבדוק:</b> {escape(r["check"])}'])
         st.columns([2, 3])[0].number_input(
             f"הנחה שקיבלתי מ{r['name']} (%)", min_value=0.0, max_value=50.0, step=1.0, key="disc_" + r["id"],
-            help="ביחס למחיר הקנייה היום. חל על: " + ", ".join(r["categories"] or SUPPLY_GROUPS))
+            help="ביחס למחיר הקנייה היום. חל על: " + ", ".join(r["categories"] or data["supply_groups"]))
     with st.expander("איך מחושב ציון ההתאמה?"):
         st.markdown(
             "- **קטגוריות:** 15 נקודות לכל קטגוריה שפורסמה (מזון כללי בלי פירוט: 15)\n"
@@ -109,12 +108,12 @@ def render_suppliers(basket: Basket, errors: list[str]) -> None:
 
 
 def render_tax() -> None:
-    data = load_tax_tips()
+    data = api.tax_tips()
     hero("רעיונות לתכנון מס",
          f"מדורגים מהמתאים ביותר למכולת טיפוסית לפחות מתאים. נכון לשנת המס {data['tax_year']}.",
          art.savings(), "איור: צמח צומח ממטבעות ליד מסמך מאושר")
     st.warning("זה מידע כללי ולא ייעוץ מס. לפני כל החלטה כדאי להתייעץ עם רואה חשבון או יועץ מס.")
-    for r in rank_tax_tips():
+    for r in data["tips"]:
         _card(r, r["title"],
               f'<span class="sb-pill good">ציון {r["score"]}/100</span><span class="sb-pill">📅 {escape(r["deadline"])}</span>',
               [f'👍 {escape(r["what"])}', f'🔢 {escape(r["numbers"])}', f'🔎 <b>לבדוק:</b> {escape(r["check"])}'])

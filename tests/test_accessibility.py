@@ -2,9 +2,9 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from ui import accessibility, components
+from frontend.ui import accessibility, components
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 
 
 def _page_text():

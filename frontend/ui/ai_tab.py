@@ -3,21 +3,13 @@ from __future__ import annotations
 
 import html
 import json
-import os
 
 import streamlit as st
 
-from ai.fallback import FALLBACK_LABEL, rule_based_explanation
-from ai.llm_client import LLMUnavailable, explain
-from ui.build_basket import empty_state, has_basket_items
+from frontend import api_client as api
+from frontend.ui.build_basket import empty_state, has_basket_items
 
-
-def _api_key() -> str | None:
-    try:
-        key = st.secrets.get("ANTHROPIC_API_KEY")  # מ-.streamlit/secrets.toml
-    except Exception:
-        key = None
-    return key or os.environ.get("ANTHROPIC_API_KEY")
+FALLBACK_LABEL = "הסבר מבוסס כללים - לא AI"
 
 
 def _box(text: str, ai: bool) -> None:
@@ -49,10 +41,9 @@ def render() -> None:
     if st.button("הסבר את התוצאה", type="primary"):
         with st.spinner("מכין הסבר..."):
             try:
-                st.session_state["ai_result"] = {"key": key, "text": explain(payload, _api_key()), "ai": True}
-            except LLMUnavailable as e:
-                st.session_state["ai_result"] = {"key": key, "error": str(e),
-                                                 "text": rule_based_explanation(payload), "ai": False}
+                st.session_state["ai_result"] = {"key": key, **api.explain(payload)}
+            except api.BackendError as e:
+                st.error(str(e))
 
     res = st.session_state.get("ai_result")
     if res and res["key"] != key:

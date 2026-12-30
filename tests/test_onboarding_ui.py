@@ -6,10 +6,10 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from ui import home
-from ui.build_basket import DEMO_BASKET_NAMES, demo_basket_df
+from frontend.ui import home
+from frontend.ui.build_basket import DEMO_BASKET_NAMES, demo_basket_df
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 WARN_DEMO = "טעינת סל ההדגמה תחליף אותם"
 
 

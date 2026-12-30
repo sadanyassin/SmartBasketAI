@@ -11,9 +11,9 @@ from streamlit.testing.v1 import AppTest
 from core.calculations import compute
 from core.models import Basket, PaymentTerms
 from tests.helpers import CREDIT_TERMS, item, stitch_basket
-from ui.gauge import YELLOW_HALF_WIDTH, gauge_html, needle_position
+from frontend.ui.gauge import YELLOW_HALF_WIDTH, gauge_html, needle_position
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 
 
 def _cash(buy, sell, qty=1):

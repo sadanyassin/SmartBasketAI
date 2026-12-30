@@ -3,4 +3,7 @@ pandas
 plotly
 pytest
 anthropic
+fastapi
+uvicorn
+httpx
 psycopg[binary]>=3.2,<4

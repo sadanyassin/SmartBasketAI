@@ -1,6 +1,6 @@
 """דף הבית: מסביר למי האפליקציה מיועדת, איזו בעיה היא פותרת, איך משתמשים בה ומה מקבלים.
 
-הדף מציג בלבד. דוגמת ההמחשה מחושבת בקוד החישוב הקיים (core.calculations) על סל ההדגמה,
+הדף מציג בלבד. דוגמת ההמחשה מחושבת ב-Backend (בקוד החישוב של core) על סל ההדגמה,
 ולכן אין בו מספרים שהוקלדו ידנית ואין בו חישוב משלו."""
 from __future__ import annotations
 
@@ -9,15 +9,15 @@ from decimal import Decimal
 import streamlit as st
 
 from core.basket_io import df_to_items
-from core.calculations import BasketResult, compute
-from core.catalog import load_catalog
+from core.calculations import BasketResult
 from core.models import CREDIT, TAG_DEMO, Basket, PaymentTerms
-from ui import art
-from ui.advice_tabs import hero
-from ui.build_basket import (DEMO_BASKET_NAMES, LOAD_DEMO_WARNING, GuardedAction, demo_basket_df,
-                             load_demo_basket, reset_basket)
-from ui.components import money, tag_chip
-from ui.navigation import TAB_BUILD, TAB_RESULTS, nav_button
+from frontend import api_client as api
+from frontend.ui import art
+from frontend.ui.advice_tabs import hero
+from frontend.ui.build_basket import (DEMO_BASKET_NAMES, LOAD_DEMO_WARNING, GuardedAction, demo_basket_df,
+                                     load_demo_basket, reset_basket)
+from frontend.ui.components import money, tag_chip
+from frontend.ui.navigation import TAB_BUILD, TAB_RESULTS, nav_button
 
 DEMO_DONE = "סל ההדגמה נטען. עברו ללשונית \"תוצאות וסימולציה\" כדי לראות את התוצאות."
 NEW_BASKET_DONE = "הסל החדש מוכן. עברו ללשונית \"בניית סל\" כדי להוסיף מוצרים."
@@ -48,10 +48,10 @@ CSS = """
 
 def demo_example() -> tuple[Basket, BasketResult]:
     """סל ההדגמה (לחם, חלב x2, עגבניות x2) בתשלום אשראי 1.5% + 0.50 ₪, מחושב בקוד הקיים."""
-    catalog = load_catalog()
+    catalog = api.catalog()
     basket = Basket(df_to_items(demo_basket_df(catalog), catalog),
                     PaymentTerms(CREDIT, Decimal("0.015"), Decimal("0.50"), TAG_DEMO))
-    return basket, compute(basket)
+    return basket, api.calculate(basket)
 
 
 def _h2(text: str) -> str:

@@ -1,0 +1,66 @@
+"""מבנה הבקשות ל-API. סכומים עוברים כמחרוזות ונקראים כ-Decimal, כדי לא לאבד דיוק."""
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+from core.models import CASH, CREDIT, TAG_ENTERED, Basket, BasketItem, PaymentTerms
+
+Method = Literal["cash", "credit"]
+assert (CASH, CREDIT) == ("cash", "credit")
+
+
+class ItemIn(BaseModel):
+    name: str = ""
+    buy_price: Optional[Decimal] = None
+    sell_price: Optional[Decimal] = None
+    qty: Optional[Decimal] = None
+    spoilage: Optional[Decimal] = None
+    buy_tag: str = TAG_ENTERED
+    sell_tag: str = TAG_ENTERED
+    spoilage_tag: str = TAG_ENTERED
+
+
+class TermsIn(BaseModel):
+    method: Method = CASH
+    rate: Decimal = Decimal("0")
+    fixed: Decimal = Decimal("0")
+    tag: str = TAG_ENTERED
+
+
+class BasketIn(BaseModel):
+    items: list[ItemIn] = Field(default_factory=list)
+    terms: TermsIn = Field(default_factory=TermsIn)
+
+    def to_basket(self) -> Basket:
+        return Basket([BasketItem(**i.model_dump()) for i in self.items], PaymentTerms(**self.terms.model_dump()))
+
+
+class ScenarioIn(BaseModel):
+    basket: BasketIn
+    price_change_pct: Decimal = Decimal("0")
+    buy_change_pct: Decimal = Decimal("0")
+    spoilage_overrides: Optional[dict[int, Decimal]] = None
+    method: Optional[Method] = None
+    change_tested: str = ""
+
+
+class RankIn(BaseModel):
+    basket: Optional[BasketIn] = None  # None = אין סל תקין
+    discounts: dict[str, float] = Field(default_factory=dict)
+
+
+class SavedData(BaseModel):
+    rows: list[dict]
+    payment: dict
+
+
+class SaveBasketIn(BaseModel):
+    name: str = ""
+    data: SavedData
+
+
+class ExplainIn(BaseModel):
+    payload: dict

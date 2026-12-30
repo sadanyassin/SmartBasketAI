@@ -15,8 +15,15 @@ python -m venv .venv
 ```
 
 ## הרצה
+האפליקציה מורכבת משני חלקים שרצים במקביל, בשני חלונות טרמינל, מתוך תיקיית הפרויקט.
+
+חלון 1, ה-Backend (חישובים ו-AI):
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
+```
+חלון 2, ה-Frontend (המסכים):
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run frontend/app.py
 ```
 הדפדפן ייפתח בכתובת http://localhost:8501 (אם לא, פתחו אותה ידנית). הכתובת הזו עובדת רק במחשב שלכם, וכל עוד האפליקציה רצה.
 
@@ -46,6 +53,7 @@ python -m venv .venv
 
 ## האתר
 גרסת הדגמה רצה ב-Railway. היא לא מתעדכנת לבד מ-GitHub, וצריך להעלות אותה אחרי מיזוג.
+מאז הפיצול צריך שם שני services (‏frontend ו-backend). לפני העלאה של הגרסה הזו מעדכנים את ההגדרות, אחרת האתר לא יעלה.
 
 ## ספקים ותכנון מס
 - ציון הספק מראה התאמה ולא מחיר. חיסכון מחושב רק מהנחה שהוזנה מהצעת מחיר אמיתית.
@@ -53,4 +61,6 @@ python -m venv .venv
 - המשקלים והברקודים של מוצרי ההדגמה מדומים.
 
 ## מבנה
-`core/` חישובים ובדיקות קלט · `ai/` רכיב ההסבר · `ui/` לשוניות · `data/` מוצרי הדגמה, ספקים ומס · `scripts/` העתקת הנתונים ל-Neon · `tests/` בדיקות
+`core/` חישובים, בדיקות קלט ושמירה · `backend/` שרת FastAPI ורכיב ההסבר (`backend/ai/`) · `frontend/` מסכי Streamlit (`frontend/ui/`) · `data/` מוצרי הדגמה, ספקים ומס · `scripts/` העתקת הנתונים ל-Neon · `tests/` בדיקות
+
+ה-Frontend לא מחשב ולא ניגש למסד הנתונים בעצמו: הוא פונה ל-Backend (`BACKEND_URL`, ברירת מחדל `http://127.0.0.1:8000`).

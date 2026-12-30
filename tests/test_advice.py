@@ -12,7 +12,7 @@ from core.catalog import load_catalog
 from core.scenarios import make_alternative
 from tests.helpers import item, stitch_basket
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 CATALOG = load_catalog()
 GROUPS = dict(zip(CATALOG["name"], CATALOG["supply_group"]))
 SUPPLIERS = {s["id"]: s for s in load_suppliers()["suppliers"]}

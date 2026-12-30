@@ -3,9 +3,9 @@ from decimal import Decimal as Dec
 
 import pytest
 
-from ai import llm_client
-from ai.fallback import FALLBACK_LABEL, rule_based_explanation
-from ai.payload import ALLOWED_KEYS, RESULT_KEYS, build_payload
+from backend.ai import llm_client
+from backend.ai.fallback import FALLBACK_LABEL, rule_based_explanation
+from backend.ai.payload import ALLOWED_KEYS, RESULT_KEYS, build_payload
 from core.calculations import compute
 from core.models import TAG_DEMO
 from core.scenarios import make_alternative

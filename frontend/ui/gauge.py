@@ -10,7 +10,7 @@ import html
 import math
 
 from core.calculations import STATUS_BREAK_EVEN, STATUS_LOSS, STATUS_PROFIT, BasketResult
-from ui import components as ui
+from frontend.ui import components as ui
 
 # בחירות תצוגה (לא נתוני ענף). המיקומים בסולם של -1 (קצה שמאל) עד 1 (קצה ימין).
 FULL_SCALE_MARGIN = 0.5      # שיעור רווחיות (או הפסד) שמביא את המחוג לקצה

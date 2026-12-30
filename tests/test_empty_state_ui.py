@@ -3,9 +3,9 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from ui.build_basket import demo_basket_df
+from frontend.ui.build_basket import demo_basket_df
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 COL_BUY = "מחיר קנייה (₪)"
 
 

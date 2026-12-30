@@ -9,9 +9,9 @@ from streamlit.testing.v1 import AppTest
 from core import storage
 from core.basket_io import COL_QTY, catalog_rows_to_df
 from core.catalog import load_catalog
-from ui.saved_baskets import basket_to_data, data_to_df
+from frontend.ui.saved_baskets import basket_to_data, data_to_df
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 
 
 def _button(at, label):
@@ -26,10 +26,10 @@ def fake_db(monkeypatch):
         db[len(db) + 1] = (storage.check_name(name), data)
         return len(db)
 
-    monkeypatch.setattr("ui.saved_baskets._url", lambda: "postgresql://example")
-    monkeypatch.setattr("ui.saved_baskets.save_basket", save)
-    monkeypatch.setattr("ui.saved_baskets.list_baskets", lambda url: [(i, v[0]) for i, v in db.items()])
-    monkeypatch.setattr("ui.saved_baskets.load_basket", lambda url, i: db[i][1])
+    monkeypatch.setattr("backend.main._database_url", lambda: "postgresql://example")
+    monkeypatch.setattr("core.storage.save_basket", save)
+    monkeypatch.setattr("core.storage.list_baskets", lambda url: [(i, v[0]) for i, v in db.items()])
+    monkeypatch.setattr("core.storage.load_basket", lambda url, i: db[i][1])
     return db
 
 
@@ -124,7 +124,7 @@ def test_failed_load_keeps_the_current_basket(fake_db, monkeypatch):
 
     def fail(url, basket_id):
         raise storage.StorageError("אין תקשורת")
-    monkeypatch.setattr("ui.saved_baskets.load_basket", fail)
+    monkeypatch.setattr("core.storage.load_basket", fail)
     _button(at, "טעינת הסל שנבחר").click().run()
     at.button(key="saved_load_yes").click().run()
     assert any("אין תקשורת" in e.value for e in at.error)
@@ -138,7 +138,7 @@ def test_empty_name_shows_error(fake_db):
 
 
 def test_app_works_without_connection(monkeypatch):
-    monkeypatch.setattr("ui.saved_baskets._url", lambda: None)
+    monkeypatch.setattr("backend.main._database_url", lambda: None)
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception and any("לא מחוברת" in i.value for i in at.info)
 
