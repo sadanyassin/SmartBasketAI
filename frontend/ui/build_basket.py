@@ -1,7 +1,9 @@
 """לשונית בניית סל: בחירת מוצרים מהקטלוג, עריכת מחירים/כמויות/פחת ותנאי תשלום."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import Decimal
+from typing import Callable, Optional
 
 import pandas as pd
 import streamlit as st
@@ -13,14 +15,105 @@ from core.barcode import ean13_svg
 from core.calculations import D, round2
 from core.models import ALL_TAGS, CASH, CREDIT, TAG_DEMO, Basket, PaymentTerms
 from frontend import api_client as api
+from frontend.ui import row_form, saved_baskets
 from frontend.ui.art import img
+from frontend.ui.navigation import TAB_RESULTS, nav_button
 
 DEMO_BASKET_NAMES = ["לחם", "חלב", "עגבניות"]
 DEMO_QTY = {"לחם": 1, "חלב": 2, "עגבניות": 2}
+PENDING_KEY = "basket_action_pending"  # המפתח של הפעולה שממתינה לאישור המשתמש (או None)
+DONE_KEY = "basket_action_done"        # (מפתח הפעולה, הודעת הצלחה) להצגה פעם אחת
 
 
 def _ver() -> int:
     return st.session_state.setdefault("editor_ver", 0)
+
+
+def demo_basket_df(catalog: Optional[pd.DataFrame] = None) -> pd.DataFrame:
+    """טבלת סל ההדגמה (לחם, חלב x2, עגבניות x2). המקור היחיד לסל ההדגמה באפליקציה."""
+    catalog = api.catalog() if catalog is None else catalog
+    demo = catalog_rows_to_df(catalog, DEMO_BASKET_NAMES)
+    demo[COL_QTY] = [DEMO_QTY[n] for n in DEMO_BASKET_NAMES]
+    return demo
+
+
+def has_basket_items() -> bool:
+    """האם יש כבר מוצרים בסל. העריכה האחרונה של המשתמש נשמרת ב-last_edited_df."""
+    df = st.session_state.get("last_edited_df")
+    if df is None:
+        df = st.session_state.get("basket_df")
+    return df is not None and len(df_to_items(df)) > 0
+
+
+def load_demo_basket() -> None:
+    st.session_state["basket_df"] = demo_basket_df()
+    st.session_state["editor_ver"] = _ver() + 1  # מאפס את מצב העורך עם הנתונים החדשים
+
+
+def reset_basket() -> None:
+    st.session_state["basket_df"] = empty_basket_df()
+    st.session_state["editor_ver"] = _ver() + 1
+
+
+@dataclass(frozen=True)
+class GuardedAction:
+    """פעולה שמחליפה את הסל. אם כבר יש בסל מוצרים, מבקשים אישור לפני שמוחקים אותם.
+
+    הלחיצות מטופלות ב-callback, שרץ לפני ציור הדף, כך שההודעות תמיד תואמות את המצב החדש.
+    ביטול לא נוגע בנתונים: הסל נשאר כמו שהוא."""
+    key: str
+    label: str
+    apply: Callable[[], None]
+    warning: str
+    yes_label: str
+    done_message: Optional[str] = None
+
+    def button(self, **kwargs) -> None:
+        st.button(self.label, key=self.key, on_click=self._request, **kwargs)
+
+    def _request(self) -> None:
+        st.session_state.pop(DONE_KEY, None)
+        if has_basket_items():
+            st.session_state[PENDING_KEY] = self.key  # מבקשים אישור, ולא משנים כלום עדיין
+        else:
+            self._run()
+
+    def _run(self) -> None:
+        self.apply()
+        st.session_state[PENDING_KEY] = None
+        if self.done_message:
+            st.session_state[DONE_KEY] = (self.key, self.done_message)
+
+    def _cancel(self) -> None:
+        st.session_state[PENDING_KEY] = None
+
+    def prompt(self) -> None:
+        """האזהרה וכפתורי האישור והביטול, והודעת ההצלחה. קוראים לזה אחרי הכפתור."""
+        if st.session_state.get(PENDING_KEY) == self.key:
+            st.warning(self.warning)
+            yes, no, _ = st.columns([2, 1, 3])
+            yes.button(self.yes_label, key=f"{self.key}_yes", on_click=self._run)
+            no.button("ביטול", key=f"{self.key}_no", on_click=self._cancel)
+        done = st.session_state.get(DONE_KEY)
+        if done and done[0] == self.key:
+            st.session_state.pop(DONE_KEY)  # ההודעה מוצגת רק בהרצה שאחרי הלחיצה
+            st.success(done[1])
+
+
+# אותו אישור משמש את כפתור ההדגמה בלשונית זו, בדף הבית ובמצבי הריק
+LOAD_DEMO_WARNING = "יש כבר מוצרים בסל. טעינת סל ההדגמה תחליף אותם, ואי אפשר יהיה לשחזר. להמשיך?"
+
+START_HINT = ("**איך מתחילים?** בוחרים מוצרים מהקטלוג בתיבת הבחירה ולוחצים \"הוספה לסל\", "
+              "או לוחצים \"טעינת סל הדגמה\" כדי לראות דוגמה מוכנה. אפשר גם להוסיף שורה ידנית בטבלה.")
+
+
+def empty_state(key_prefix: str, title: str, text: str) -> None:
+    """הודעה ידידותית כשאין סל בכלל, עם כפתור לסל הדגמה.
+
+    כשאין סל אין מה לדרוס, ולכן הכפתור טוען את סל ההדגמה מיד, והמסך מתעדכן באותה לחיצה."""
+    st.info(f"**{title}**\n\n{text}")
+    GuardedAction(f"{key_prefix}_demo", "נסו עם סל הדגמה", load_demo_basket, LOAD_DEMO_WARNING,
+                  "כן, להחליף בסל ההדגמה").button(type="primary")
 
 
 def _add_rows(new_df: pd.DataFrame) -> None:
@@ -50,6 +143,7 @@ def render() -> tuple[Basket, list[str]]:
 
     st.header("בניית סל")
     st.caption("סל = קנייה אחת של לקוח בקופה, עם אמצעי תשלום אחד. כל המחירים ללא מע\"מ.")
+    start_hint = st.empty()  # ההסבר נקבע אחרי הטבלה, לפי מה שיש בה עכשיו, אבל מוצג כאן בראש המסך
 
     c1, c2, c3 = st.columns([3, 1, 1])
     with c1:
@@ -60,14 +154,12 @@ def render() -> tuple[Basket, list[str]]:
         if st.button("הוספה לסל", disabled=not picked):
             _add_rows(catalog_rows_to_df(catalog, picked))
             st.rerun()
+    demo_action = GuardedAction("build_demo", "טעינת סל הדגמה", load_demo_basket,
+                                LOAD_DEMO_WARNING, "כן, להחליף בסל ההדגמה")
     with c3:
         st.write("")
-        if st.button("טעינת סל הדגמה"):
-            demo = catalog_rows_to_df(catalog, DEMO_BASKET_NAMES)
-            demo[COL_QTY] = [DEMO_QTY[n] for n in DEMO_BASKET_NAMES]
-            st.session_state["basket_df"] = demo
-            st.session_state["editor_ver"] = _ver() + 1
-            st.rerun()
+        demo_action.button()
+    demo_action.prompt()
 
     st.markdown("**טבלת הסל** - אפשר לערוך ערכים, להוסיף שורה חדשה בתחתית הטבלה, ולמחוק שורה.")
     edited = st.data_editor(
@@ -90,9 +182,13 @@ def render() -> tuple[Basket, list[str]]:
         },
     )
     st.session_state["last_edited_df"] = edited
+    if not df_to_items(edited):
+        start_hint.info(START_HINT)
     st.caption("ערכי \"הדגמה\" הם נתונים מדומים ולא מחירי שוק. ערך הדגמה ששיניתם הופך אוטומטית ל\"הוזן\". "
                "פחת בקטלוג (למשל 20% לעגבניות) הוא אומדן להמחשה בלבד.")
 
+    row_form.render()
+    saved_baskets.render()
     _weights_and_barcodes(catalog)
 
     st.subheader("תנאי תשלום")
@@ -100,19 +196,25 @@ def render() -> tuple[Basket, list[str]]:
     method = CREDIT if method_label == "אשראי" else CASH
     rate_pct, fixed, terms_tag = 1.5, 0.50, TAG_DEMO
     if method == CREDIT:
+        # ברירות מחדל דרך session_state, כדי שטעינת סל שמור תוכל לשנות אותן
+        for key, default in (("rate_pct", 1.5), ("fixed_fee", 0.50), ("terms_tag", TAG_DEMO)):
+            st.session_state.setdefault(key, default)
         a, b, c = st.columns(3)
-        rate_pct = a.number_input("עמלה יחסית (% מסכום העסקה)", min_value=0.0, value=1.5, step=0.1, key="rate_pct")
-        fixed = b.number_input("עמלה קבועה לעסקה (₪)", min_value=0.0, value=0.50, step=0.05, key="fixed_fee",
+        rate_pct = a.number_input("עמלה יחסית (% מסכום העסקה)", min_value=0.0, step=0.1, key="rate_pct")
+        fixed = b.number_input("עמלה קבועה לעסקה (₪)", min_value=0.0, step=0.05, key="fixed_fee",
                                help="נגבית פעם אחת לסל כולו, לא לכל מוצר")
-        terms_tag = c.selectbox("רמת ודאות של נתוני העמלה", list(ALL_TAGS), index=2, key="terms_tag")
+        terms_tag = c.selectbox("רמת ודאות של נתוני העמלה", list(ALL_TAGS), key="terms_tag")
     terms = PaymentTerms(method, D(rate_pct) / Decimal(100), D(fixed), terms_tag)
 
     basket = Basket(df_to_items(edited, catalog), terms)
     errors = api.validate(basket)
-    if errors:
+    if not basket.items:
+        pass  # סל ריק הוא לא שגיאה: ההסבר "איך מתחילים?" כבר מוצג בראש המסך
+    elif errors:
         st.warning("יש להשלים או לתקן לפני שאפשר לחשב:")
         for e in errors:
             st.markdown(f"- {e}")
     else:
-        st.success("הסל תקין. עברו ללשונית \"תוצאות וסימולציה\".")
+        st.success("הסל תקין. אפשר לעבור לתוצאות.")
+        nav_button("build_go_results", "מעבר לתוצאות", TAB_RESULTS, type="primary")
     return basket, errors

@@ -16,7 +16,8 @@ from fastapi import FastAPI, HTTPException
 from backend.ai.fallback import rule_based_explanation
 from backend.ai.llm_client import LLMUnavailable, explain
 from backend.ai.payload import ALLOWED_KEYS, build_payload
-from backend.schemas import BasketIn, ExplainIn, RankIn, ScenarioIn
+from backend.schemas import BasketIn, ExplainIn, RankIn, SaveBasketIn, ScenarioIn
+from core import storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
 from core.calculations import BasketResult, compute
 from core.catalog import load_catalog
@@ -29,15 +30,30 @@ SECRETS_PATH = Path(__file__).resolve().parent.parent / ".streamlit" / "secrets.
 app = FastAPI(title="SmartBasket AI API", docs_url=None, redoc_url=None, openapi_url=None)
 
 
-def _api_key() -> str | None:
+def _secret(name: str) -> str | None:
     """משתנה סביבה (בענן), ואם אין - .streamlit/secrets.toml (פיתוח מקומי, לא עולה ל-Git)."""
-    key = os.environ.get("ANTHROPIC_API_KEY")
-    if key:
-        return key
+    value = os.environ.get(name)
+    if not value:
+        try:
+            value = tomllib.loads(SECRETS_PATH.read_text(encoding="utf-8-sig")).get(name)
+        except (OSError, tomllib.TOMLDecodeError):
+            return None
+    return str(value or "").strip() or None
+
+
+def _database_url() -> str | None:
+    """כתובת המסד (יש בה סיסמה) נקראת רק כאן, ולא נשלחת ל-Frontend."""
+    return _secret("DATABASE_URL")
+
+
+def _storage(action):
+    """מריץ פעולת שמירה. ההודעות של core.storage בעברית ובלי פרטי החיבור, ולכן מותר להחזיר אותן."""
     try:
-        return tomllib.loads(SECRETS_PATH.read_text(encoding="utf-8-sig")).get("ANTHROPIC_API_KEY")
-    except (OSError, tomllib.TOMLDecodeError):
-        return None
+        return action()
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except storage.StorageError as e:
+        raise HTTPException(503, str(e)) from e
 
 
 def _result(r: BasketResult) -> dict:
@@ -108,13 +124,33 @@ def tax_tips() -> dict:
     return {"tax_year": load_tax_tips()["tax_year"], "tips": rank_tax_tips()}
 
 
+@app.get("/storage")
+def storage_status() -> dict:
+    return {"enabled": _database_url() is not None}
+
+
+@app.get("/baskets")
+def baskets_list() -> list:
+    return _storage(lambda: storage.list_baskets(_database_url()))
+
+
+@app.post("/baskets")
+def baskets_save(body: SaveBasketIn) -> dict:
+    return {"id": _storage(lambda: storage.save_basket(_database_url(), body.name, body.data.model_dump()))}
+
+
+@app.get("/baskets/{basket_id}")
+def baskets_load(basket_id: int) -> dict:
+    return _storage(lambda: storage.load_basket(_database_url(), basket_id))
+
+
 @app.post("/explain")
 def explain_result(body: ExplainIn) -> dict:
     payload = body.payload
     if set(payload) != ALLOWED_KEYS:  # רק ערכים מחושבים, בלי שדות נוספים
         raise HTTPException(422, "מבנה הנתונים להסבר אינו תקין.")
     try:
-        return {"ai": True, "text": explain(payload, _api_key()), "error": None}
+        return {"ai": True, "text": explain(payload, _secret("ANTHROPIC_API_KEY")), "error": None}
     except LLMUnavailable as e:
         try:
             text = rule_based_explanation(payload)

@@ -8,17 +8,19 @@ from decimal import Decimal
 
 import streamlit as st
 
-from core.basket_io import catalog_rows_to_df, df_to_items, empty_basket_df
+from core.basket_io import df_to_items
 from core.calculations import BasketResult
 from core.models import CREDIT, TAG_DEMO, Basket, PaymentTerms
 from frontend import api_client as api
 from frontend.ui import art
 from frontend.ui.advice_tabs import hero
-from frontend.ui.build_basket import DEMO_BASKET_NAMES, DEMO_QTY
+from frontend.ui.build_basket import (DEMO_BASKET_NAMES, LOAD_DEMO_WARNING, GuardedAction, demo_basket_df,
+                                     load_demo_basket, reset_basket)
 from frontend.ui.components import money, tag_chip
+from frontend.ui.navigation import TAB_BUILD, TAB_RESULTS, nav_button
 
-CONFIRM_KEY = "home_confirm_reset"
-DONE_KEY = "home_reset_done"
+DEMO_DONE = "סל ההדגמה נטען. עברו ללשונית \"תוצאות וסימולציה\" כדי לראות את התוצאות."
+NEW_BASKET_DONE = "הסל החדש מוכן. עברו ללשונית \"בניית סל\" כדי להוסיף מוצרים."
 
 CSS = """
 <style>
@@ -47,9 +49,7 @@ CSS = """
 def demo_example() -> tuple[Basket, BasketResult]:
     """סל ההדגמה (לחם, חלב x2, עגבניות x2) בתשלום אשראי 1.5% + 0.50 ₪, מחושב בקוד הקיים."""
     catalog = api.catalog()
-    df = catalog_rows_to_df(catalog, DEMO_BASKET_NAMES)
-    df["כמות"] = [DEMO_QTY[n] for n in DEMO_BASKET_NAMES]
-    basket = Basket(df_to_items(df, catalog),
+    basket = Basket(df_to_items(demo_basket_df(catalog), catalog),
                     PaymentTerms(CREDIT, Decimal("0.015"), Decimal("0.50"), TAG_DEMO))
     return basket, api.calculate(basket)
 
@@ -134,49 +134,28 @@ def _outcomes() -> str:
             + "</div>")
 
 
-def _has_basket() -> bool:
-    """האם יש כבר מוצרים בסל. העריכה האחרונה של המשתמש נשמרת ב-last_edited_df."""
-    df = st.session_state.get("last_edited_df")
-    if df is None:
-        df = st.session_state.get("basket_df")
-    return df is not None and len(df_to_items(df)) > 0
-
-
-def _reset_basket() -> None:
-    st.session_state["basket_df"] = empty_basket_df()
-    st.session_state["editor_ver"] = st.session_state.get("editor_ver", 0) + 1
-    st.session_state[CONFIRM_KEY] = False
-    st.session_state[DONE_KEY] = True
-
-
-# הכפתורים מטפלים בלחיצה ב-callback, שרץ לפני ציור הדף: כך ההודעות תמיד תואמות את המצב החדש
-def _on_new_basket() -> None:
-    st.session_state[DONE_KEY] = False
-    if _has_basket():
-        st.session_state[CONFIRM_KEY] = True  # מבקשים אישור, ולא מוחקים כלום עדיין
-    else:
-        _reset_basket()
-
-
-def _on_confirm_yes() -> None:
-    _reset_basket()
-
-
-def _on_cancel() -> None:
-    st.session_state[CONFIRM_KEY] = False
-
-
-def _new_basket_button() -> None:
+def _start_buttons() -> None:
     st.markdown(_h2("מתחילים?"), unsafe_allow_html=True)
-    st.write("לחצו על הכפתור ואז עברו ללשונית \"בניית סל\". שם אפשר גם לטעון סל הדגמה ולראות איך זה עובד.")
-    st.button("בניית סל חדש", type="primary", key="home_new_basket", on_click=_on_new_basket)
-    if st.session_state.get(CONFIRM_KEY):
-        st.warning("יש כבר מוצרים בסל. בניית סל חדש תמחק אותם, ואי אפשר יהיה לשחזר. להמשיך?")
-        yes, no, _ = st.columns([2, 1, 3])
-        yes.button("כן, למחוק ולבנות סל חדש", key="home_confirm_yes", on_click=_on_confirm_yes)
-        no.button("ביטול", key="home_confirm_no", on_click=_on_cancel)
-    if st.session_state.pop(DONE_KEY, False):  # ההודעה מוצגת רק בהרצה שאחרי הלחיצה
-        st.success("הסל החדש מוכן. עברו ללשונית \"בניית סל\" כדי להוסיף מוצרים.")
+    st.write("הדרך המהירה: לחצו על \"נסו עם סל הדגמה\" ועברו ללשונית \"תוצאות וסימולציה\". "
+             "רוצים להזין סל משלכם? לחצו על \"בניית סל חדש\" ועברו ללשונית \"בניית סל\".")
+    demo = GuardedAction("home_demo", "נסו עם סל הדגמה", load_demo_basket, LOAD_DEMO_WARNING,
+                         "כן, להחליף בסל ההדגמה", DEMO_DONE)
+    new = GuardedAction("home_new_basket", "בניית סל חדש", reset_basket,
+                        "יש כבר מוצרים בסל. בניית סל חדש תמחק אותם, ואי אפשר יהיה לשחזר. להמשיך?",
+                        "כן, למחוק ולבנות סל חדש", NEW_BASKET_DONE)
+    first, second, _ = st.columns([1, 1, 2])
+    with first:
+        demo.button(type="primary")
+    with second:
+        new.button()
+    demo.prompt()
+    new.prompt()
+    st.caption("אפשר גם לעבור ישר ללשונית:")
+    go_build, go_results, _ = st.columns([1, 1, 2])
+    with go_build:
+        nav_button("home_go_build", "מעבר לבניית סל", TAB_BUILD)
+    with go_results:
+        nav_button("home_go_results", "מעבר לתוצאות", TAB_RESULTS)
 
 
 def render() -> None:
@@ -192,4 +171,4 @@ def render() -> None:
         "חשוב לדעת: זה אומדן לצורך סימולציה בלבד, והתוצאה אינה רווח נקי. היא לא כוללת שכירות, שכר ומסים. "
         "כל המחירים ללא מע\"מ. נתונים שאינם מדויקים מסומנים כ\"הערכה\" או \"הדגמה\"."
     )
-    _new_basket_button()
+    _start_buttons()

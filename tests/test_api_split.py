@@ -7,6 +7,7 @@ import httpx
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from core import storage
 from core.advice import rank_suppliers
 from core.calculations import compute, round2
 from core.catalog import load_catalog
@@ -90,7 +91,7 @@ def test_clear_message_when_backend_is_down(monkeypatch):
 
 def test_frontend_does_not_calculate():
     """ה-Frontend מייבא מ-core רק טיפוסים, עיגול להצגה והמרת טבלה - לא חישוב, בדיקות קלט או AI."""
-    forbidden_modules = ("backend", "core.scenarios", "core.advice", "core.catalog", "core.validation", "anthropic")
+    forbidden_modules = ("backend", "core.storage", "core.scenarios", "core.advice", "core.catalog", "core.validation", "anthropic")
     forbidden_names = {"compute"}
     for path in (ROOT / "frontend").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"))):
@@ -114,3 +115,27 @@ def test_failure_after_startup_shows_a_message_not_a_traceback(monkeypatch):
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception
     assert [e.value for e in at.error] == [api.UNAVAILABLE]
+
+
+def test_basket_name_limit_matches_the_storage_layer():
+    assert api.MAX_BASKET_NAME == storage.MAX_NAME
+
+
+def test_database_address_stays_in_the_backend(monkeypatch, backend_in_process):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:secret-value@127.0.0.1:1/db")
+    assert api.storage_enabled() is True
+    response = backend_in_process.get("/baskets")
+    assert response.status_code == 503 and "secret-value" not in response.text
+    with pytest.raises(api.BackendError, match="אין תקשורת"):
+        api.list_baskets()
+
+
+def test_storage_is_off_without_an_address():
+    assert api.storage_enabled() is False
+    with pytest.raises(api.BackendError, match="אין חיבור"):
+        api.list_baskets()
+
+
+def test_saved_basket_without_rows_is_rejected(backend_in_process):
+    response = backend_in_process.post("/baskets", json={"name": "x", "data": {"payment": {}}})
+    assert response.status_code == 422

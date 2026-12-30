@@ -7,6 +7,7 @@ import json
 import streamlit as st
 
 from frontend import api_client as api
+from frontend.ui.build_basket import empty_state, has_basket_items
 
 FALLBACK_LABEL = "הסבר מבוסס כללים - לא AI"
 
@@ -22,13 +23,19 @@ def render() -> None:
     st.header("הסבר AI")
     payload = st.session_state.get("scenario_payload")
     if not payload:
-        st.info("כדי לקבל הסבר, צריך קודם סל תקין. בנו סל בלשונית \"בניית סל\".")
+        if has_basket_items():  # יש בסל נתונים, אבל חסרים או שגויים: הפירוט בלשונית התוצאות
+            st.warning("יש בסל נתונים שחסרים או שגויים, ולכן אין עדיין תוצאות שאפשר להסביר. "
+                       "הפירוט מופיע בלשונית \"תוצאות וסימולציה\".")
+        else:
+            empty_state("ai", "ההסבר מחכה לסל",
+                        "הסבר ה-AI מבוסס על תוצאות החישוב של הסל. לכן צריך קודם להזין מוצרים בלשונית "
+                        "\"בניית סל\", או לטעון סל הדגמה.")
         return
 
     st.write("ההסבר מבוסס רק על המספרים שכבר חושבו בלשונית התוצאות. המודל לא מחשב מחדש ולא מוסיף נתונים.")
     with st.expander("מה נשלח לשירות ה-AI?"):
         st.caption("רק ערכים מחושבים ורשימת נתונים מסומנים כהערכה או הדגמה. אין פרטי לקוחות או פרטים אישיים.")
-        st.code(json.dumps(payload, ensure_ascii=False, indent=2), language="json")
+        st.code(json.dumps(payload, ensure_ascii=False, indent=2), language=None)  # בלי צבעי קוד: הם בהירים מדי לקריאה
 
     key = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     if st.button("הסבר את התוצאה", type="primary"):

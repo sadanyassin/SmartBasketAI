@@ -52,5 +52,15 @@ class RankIn(BaseModel):
     discounts: dict[str, float] = Field(default_factory=dict)
 
 
+class SavedData(BaseModel):
+    rows: list[dict]
+    payment: dict
+
+
+class SaveBasketIn(BaseModel):
+    name: str = ""
+    data: SavedData
+
+
 class ExplainIn(BaseModel):
     payload: dict

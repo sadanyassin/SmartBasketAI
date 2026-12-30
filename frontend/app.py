@@ -11,7 +11,7 @@ if ROOT not in sys.path:  # כדי ש-core ו-frontend ייטענו גם כש-st
     sys.path.insert(0, ROOT)
 
 from frontend import api_client as api  # noqa: E402
-from frontend.ui import accessibility, advice_tabs, ai_tab, build_basket, components, home, results  # noqa: E402
+from frontend.ui import accessibility, advice_tabs, ai_tab, build_basket, components, home, navigation, results  # noqa: E402
 
 st.set_page_config(page_title="SmartBasket AI", page_icon="🧺", layout="wide")
 components.inject_css()
@@ -25,9 +25,7 @@ except api.BackendError as e:
     st.error(str(e))
     st.stop()
 
-tab_home, tab_build, tab_results, tab_suppliers, tab_tax, tab_ai, tab_access = st.tabs(
-    ["דף ראשי", "בניית סל", "תוצאות וסימולציה", "ספקים", "תכנון מס", "הסבר AI", "הצהרת נגישות"]
-)
+tab_home, tab_build, tab_results, tab_suppliers, tab_tax, tab_ai, tab_access = navigation.make_tabs()
 
 try:
     with tab_home:

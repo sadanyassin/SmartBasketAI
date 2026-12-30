@@ -93,13 +93,13 @@ def test_existing_basket_is_not_deleted_without_confirmation():
     assert _confirm_warning(at)
     assert len(at.session_state["last_edited_df"]) == 3  # הסל עדיין שלם
     assert len(at.session_state["basket_df"]) == 3
-    assert at.button(key="home_confirm_yes") is not None and at.button(key="home_confirm_no") is not None
+    assert at.button(key="home_new_basket_yes") is not None and at.button(key="home_new_basket_no") is not None
 
 
 def test_confirm_deletes_the_basket():
     at = _with_demo_basket()
     at.button(key="home_new_basket").click().run()
-    at.button(key="home_confirm_yes").click().run()
+    at.button(key="home_new_basket_yes").click().run()
     assert not at.exception
     assert len(at.session_state["basket_df"]) == 0
     assert not _confirm_warning(at)
@@ -111,7 +111,7 @@ def test_confirm_deletes_the_basket():
 def test_cancel_keeps_the_basket():
     at = _with_demo_basket()
     at.button(key="home_new_basket").click().run()
-    at.button(key="home_confirm_no").click().run()
+    at.button(key="home_new_basket_no").click().run()
     assert not at.exception
     assert not _confirm_warning(at)
     assert len(at.session_state["basket_df"]) == 3

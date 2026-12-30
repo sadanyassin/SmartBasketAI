@@ -4,16 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-The MVP is built (Streamlit app, calculations, validation, scenarios, AI explanation component, tests). It is not yet pushed to GitHub, and has not been user-tested.
+The MVP is built (Streamlit app, calculations, validation, scenarios, AI explanation component, tests). It is on GitHub, a demo runs on Railway, and it has not been user-tested.
 
 ### Commands (Windows, PowerShell; Python 3.12 in `.venv`)
 - Setup once: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
 - Run the app (two terminals, from the repo root): backend `.\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000`, then frontend `.\.venv\Scripts\python.exe -m streamlit run frontend/app.py` (opens http://localhost:8501)
 - Run tests: `.\.venv\Scripts\python.exe -m pytest -q`
+- Saving baskets (optional): `DATABASE_URL` in the same secrets file or as an environment variable. Without it the app works and saving is off.
+- Copy the base data to Neon after a change in `data/`: `.\.venv\Scripts\python.exe -m scripts.load_data_to_neon` (reads `DATABASE_URL` from the environment only)
 - AI key: `ANTHROPIC_API_KEY` in `.streamlit/secrets.toml` (git-ignored; copy from `secrets.toml.example`) or as an environment variable. Never commit a key.
 
 ### Layout
-`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog) · `backend/` FastAPI API (`main.py`, `schemas.py`, `ai/`) · `frontend/` Streamlit (`app.py`, `api_client.py`, `ui/` one module per tab) · `data/demo_catalog.csv` · `tests/`. The frontend only displays: it gets every calculation from the backend (`BACKEND_URL`, default `http://127.0.0.1:8000`), and a test enforces this. The AI provider in `backend/ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
+`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog, storage) · `backend/` FastAPI API (`main.py`, `schemas.py`, `ai/`) · `frontend/` Streamlit (`app.py`, `api_client.py`, `ui/` one module per tab) · `data/` (demo catalog, suppliers, tax tips) · `scripts/` · `tests/`. The frontend only displays: it gets every calculation and every saved basket from the backend (`BACKEND_URL`, default `http://127.0.0.1:8000`), and a test enforces this. Only the backend reads `DATABASE_URL` and the AI key. The AI provider in `backend/ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
 
 The source of truth is the product spec (Hebrew, v2.0) that the team supplied. This file condenses the parts that constrain the code.
 
@@ -43,7 +45,7 @@ Fixes were applied as Stitch edits. Files downloaded via `download_file` may sti
 
 ## Planned stack (final choice subject to the lecturer)
 
-Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. There is no database, no user accounts and no public deployment in the MVP.
+Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. The Railway `DEVLOPMENT` environment uses Railway's own Postgres. There are no user accounts.
 
 ## Domain model and invariants (must hold in code)
 
@@ -81,15 +83,27 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 - Output is 2–3 Hebrew sentences. It names the main driver of the result and suggests **one** change to test (not claimed to be good in every case), and it states the limits of the estimate.
 - If the model is unavailable, show a clear message, or a rule-based explanation **visibly labeled as not AI**. Never pass rule-based text off as AI output.
 
+**Accessibility goal (decided):** the public site must fully meet Israeli Standard 5568 (WCAG 2.0 AA). Do not claim compliance until a person has checked the app with a screen reader. The labelled form in `frontend/ui/row_form.py` is the accessible alternative to the basket table: every column in the table must also have a field there.
+
 ## MVP scope
 
 **In:** demo catalog and editing of prices and quantities; cash/credit with a per-basket fee; known or estimated spoilage; profit/loss, break-even, input validation, a before/after chart and a loss/break-even/profit indicator; sliders for price and spoilage; the AI explanation.
 
-**Out (needs approval):** saving baskets over time, multi-basket comparison, report export, advanced sensitivity analysis, smart recommendations, POS/real-time sales, inventory, payments processing, ordering from suppliers, customers, accounting, demand forecasting, "optimal pricing". In the MVP, "optimization" means comparing scenarios only.
+**Out (needs approval):** multi-basket comparison, report export, advanced sensitivity analysis, smart recommendations, POS/real-time sales, inventory, payments processing, ordering from suppliers, customers, accounting, demand forecasting, "optimal pricing". In the MVP, "optimization" means comparing scenarios only.
 
-**Added at the team's request, pending the lecturer's approval:** the "ספקים" and "תכנון מס" tabs (`core/advice.py`, `frontend/ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
+**Added after the MVP, approved by the lecturer (reported by the team on 2026-12-27):**
+
+1. Saving and loading baskets in Neon (`core/storage.py`, `frontend/ui/saved_baskets.py`, `/baskets` in `backend/main.py`), plus a copy of the base data (`scripts/load_data_to_neon.py`). Rules:
+- There are no user accounts, so everyone who opens the app sees every saved basket. Keep the warning on screen, and never store personal data.
+- `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. A Neon address goes over HTTPS, any other Postgres address (such as Railway) uses `psycopg`. Neon branches: `production` for the site, `development` for local work, `testing` for tests.
+- The app reads its base data from the files in `data/`. The Neon tables are a copy.
+- Loading a saved basket asks before it replaces the current one.
+
+2. A public demo site on Railway. It does not update from GitHub by itself: deploy it by hand after a merge. It needs two services since the frontend/backend split.
+
+3. The "ספקים" and "תכנון מס" tabs (`core/advice.py`, `frontend/ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
 - Never show a supplier discount or saving unless the user entered a real quote. The fit score is not a price claim.
 - Tax tips are general information for one tax year, never tax advice. Recheck the figures every year.
 - Every suggestion keeps its source link. Illustrations in `frontend/ui/art.py` are original SVG.
 
-**Open decisions:** which AI service to use and how to connect to it, persistence between runs, export, public hosting, extra cost types.
+**Open decisions:** which AI service to use and how to connect to it, export, extra cost types, whether the public site must fully meet Israeli Standard 5568, and the accessibility contact details (still missing from the statement in the app).

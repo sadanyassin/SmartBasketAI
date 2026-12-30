@@ -18,6 +18,8 @@ from core.models import Basket
 DEFAULT_URL = "http://127.0.0.1:8000"
 TIMEOUT_SECONDS = 15.0
 EXPLAIN_TIMEOUT_SECONDS = 200.0  # שירות ה-AI עשוי לקחת זמן
+STORAGE_TIMEOUT_SECONDS = 40.0  # שמירה פונה למסד כמה פעמים
+MAX_BASKET_NAME = 80  # כמו ב-core/storage.py, ובדיקה שומרת שלא ייפרדו
 UNAVAILABLE = "השרת של האפליקציה לא זמין כרגע. נסו לרענן את הדף בעוד רגע."
 
 _client: Optional[httpx.Client] = None
@@ -38,6 +40,8 @@ def _http_client() -> httpx.Client:
 def _call(method: str, path: str, **kwargs):
     try:
         response = _http_client().request(method, path, **kwargs)
+        if response.status_code in (400, 503) and path.startswith("/baskets"):
+            raise BackendError(response.json()["detail"])  # הודעה בעברית משכבת השמירה
         if response.status_code >= 400:
             raise BackendError(UNAVAILABLE)
         return response.json()
@@ -107,6 +111,22 @@ def rank_suppliers(basket: Optional[Basket], discounts: dict) -> list[dict]:
 
 def tax_tips() -> dict:
     return _call("GET", "/tax-tips")
+
+
+def storage_enabled() -> bool:
+    return _call("GET", "/storage")["enabled"]
+
+
+def save_basket(name: str, data: dict) -> int:
+    return _call("POST", "/baskets", json={"name": name, "data": data}, timeout=STORAGE_TIMEOUT_SECONDS)["id"]
+
+
+def list_baskets() -> list[tuple[int, str]]:
+    return [tuple(row) for row in _call("GET", "/baskets", timeout=STORAGE_TIMEOUT_SECONDS)]
+
+
+def load_basket(basket_id: int) -> dict:
+    return _call("GET", f"/baskets/{int(basket_id)}", timeout=STORAGE_TIMEOUT_SECONDS)
 
 
 def explain(payload: dict) -> dict:
