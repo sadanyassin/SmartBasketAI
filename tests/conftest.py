@@ -2,8 +2,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import main
+from backend import auth, main
 from frontend import api_client
+from tests import fakes
 
 
 @pytest.fixture(autouse=True)
@@ -15,5 +16,16 @@ def backend_in_process(monkeypatch, tmp_path):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     # ולעולם לא נוגעות במסד נתונים אמיתי
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    # ולא בשירות ההתחברות האמיתי
+    monkeypatch.delenv("NEON_AUTH_BASE_URL", raising=False)
+    monkeypatch.delenv("NEON_AUTH_ORIGIN", raising=False)
     monkeypatch.setattr(main, "SECRETS_PATH", tmp_path / "secrets.toml")
+    auth.sign_in_attempts.clear()
+    auth.sign_up_attempts.clear()
     return client
+
+
+@pytest.fixture
+def accounts(monkeypatch):
+    """Neon Auth ומסד נתונים בזיכרון. מחזיר (neon, store)."""
+    return fakes.install(monkeypatch.setattr)

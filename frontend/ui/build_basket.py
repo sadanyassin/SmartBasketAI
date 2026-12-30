@@ -72,13 +72,14 @@ class GuardedAction:
     warning: str
     yes_label: str
     done_message: Optional[str] = None
+    always: bool = False  # לבקש אישור גם כשהסל שעל המסך ריק
 
     def button(self, **kwargs) -> None:
         st.button(self.label, key=self.key, on_click=self._request, **kwargs)
 
     def _request(self) -> None:
         st.session_state.pop(DONE_KEY, None)
-        if has_basket_items():
+        if self.always or has_basket_items():
             st.session_state[PENDING_KEY] = self.key  # מבקשים אישור, ולא משנים כלום עדיין
         else:
             self._run()
@@ -235,7 +236,8 @@ def render() -> tuple[Basket, list[str]]:
     st.session_state["last_edited_df"] = edited
     _convert_units(edited, catalog)
     items = df_to_items(edited, catalog)
-    _live_totals(items)
+    with st.container():  # מקום קבוע: בלעדיו הסכומים שמופיעים מזיזים את האזורים שמתחתם, והם נסגרים
+        _live_totals(items)
     if not items:
         start_hint.info(START_HINT)
     st.caption("ערכי \"הדגמה\" הם נתונים מדומים ולא מחירי שוק. ערך הדגמה ששיניתם הופך אוטומטית ל\"הוזן\". "
