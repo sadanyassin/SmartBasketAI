@@ -32,6 +32,14 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
+בדיקות End-to-End מריצות את שני השרתים ובודקות את האפליקציה ב-Microsoft Edge, ברקע. הן לא משתמשות ב-`secrets.toml`, ולכן לא נוגעות במסד הנתונים או בשירות AI.
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+```
+```powershell
+.\.venv\Scripts\python.exe -m pytest e2e/e2e_smoke.py
+```
+
 ## הגדרת מפתח API להסבר ה-AI (בטוח)
 1. העתיקו את `.streamlit/secrets.toml.example` לקובץ חדש בשם `.streamlit/secrets.toml`.
 2. הדביקו בו את המפתח שלכן. הקובץ הזה כבר מוחרג ב-`.gitignore`, ולכן לא יעלה ל-GitHub.
