@@ -16,11 +16,13 @@ from fastapi import FastAPI, HTTPException
 from backend.ai.fallback import rule_based_explanation
 from backend.ai.llm_client import LLMUnavailable, explain
 from backend.ai.payload import ALLOWED_KEYS, build_payload
+from backend.ai.savings import build_savings_payload, explain_savings, rule_based_savings
 from backend.schemas import BasketIn, ExplainIn, RankIn, SaveBasketIn, ScenarioIn
 from core import storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
 from core.calculations import BasketResult, LineTotal, compute, line_totals
 from core.catalog import load_catalog
+from core.savings import saving_tips
 from core.scenarios import compare, make_alternative
 from core.validation import validate_basket
 
@@ -149,6 +151,33 @@ def baskets_save(body: SaveBasketIn) -> dict:
 @app.get("/baskets/{basket_id}")
 def baskets_load(basket_id: int) -> dict:
     return _storage(lambda: storage.load_basket(_database_url(), basket_id))
+
+
+def _savings(body: BasketIn) -> tuple[list, dict]:
+    basket = body.to_basket()
+    result = _compute(basket)
+    tips = saving_tips(basket)
+    return tips, build_savings_payload(basket, result, tips)
+
+
+@app.post("/savings")
+def savings(basket: BasketIn) -> dict:
+    """הצעות לצמצום עלויות לסל הזה, והמידע שיישלח ל-AI אם יבקשו הסבר."""
+    tips, payload = _savings(basket)
+    return {"tips": [{"product": t.product, "action": t.action, "saving": str(t.saving)} for t in tips],
+            "payload": payload}
+
+
+@app.post("/savings/explain")
+def savings_explain(basket: BasketIn) -> dict:
+    """המידע ל-AI נבנה כאן מחדש מהסל, ולא מתקבל מבחוץ."""
+    tips, payload = _savings(basket)
+    if not tips:
+        return {"ai": False, "text": rule_based_savings(tips), "error": "אין הצעות להסביר."}
+    try:
+        return {"ai": True, "text": explain_savings(payload, _secret("GEMINI_API_KEY")), "error": None}
+    except LLMUnavailable as e:
+        return {"ai": False, "text": rule_based_savings(tips), "error": str(e)}
 
 
 @app.post("/explain")

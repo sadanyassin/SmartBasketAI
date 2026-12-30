@@ -109,4 +109,9 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 - Tax tips are general information for one tax year, never tax advice. Recheck the figures every year.
 - Every suggestion keeps its source link. Illustrations in `frontend/ui/art.py` are original SVG.
 
+4. Cost-saving tips per basket (`core/savings.py`, `backend/ai/savings.py`, `frontend/ui/savings.py`), requested by the team on 2026-12-30; **lecturer approval not yet recorded**. Rules:
+- Python computes every saving as a single what-if through `compute`. The cut rates are test assumptions, never a supplier's offer.
+- The free AI (Gemini free tier, `GEMINI_API_KEY`, model overridable by `SMARTBASKET_FREE_LLM_MODEL`) only words the tips. A reply with a number that was not sent is rejected, and any failure falls back to rule-based text labeled "לא AI".
+- Google may use free-tier content to improve its products, so send only the tips and basket totals, and keep the on-screen notice.
+
 **Open decisions:** which AI service to use and how to connect to it, export, extra cost types, whether the public site must fully meet Israeli Standard 5568, and the accessibility contact details (still missing from the statement in the app).

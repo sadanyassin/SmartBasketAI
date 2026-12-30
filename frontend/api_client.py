@@ -140,3 +140,12 @@ def load_basket(basket_id: int) -> dict:
 
 def explain(payload: dict) -> dict:
     return _call("POST", "/explain", json={"payload": payload}, timeout=EXPLAIN_TIMEOUT_SECONDS)
+
+
+def savings(basket: Basket) -> dict:
+    data = _call("POST", "/savings", json=_basket(basket))
+    return {**data, "tips": [{**t, "saving": Decimal(t["saving"])} for t in data["tips"]]}
+
+
+def explain_savings(basket: Basket) -> dict:
+    return _call("POST", "/savings/explain", json=_basket(basket), timeout=EXPLAIN_TIMEOUT_SECONDS)

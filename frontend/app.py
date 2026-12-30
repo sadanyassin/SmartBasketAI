@@ -11,7 +11,7 @@ if ROOT not in sys.path:  # כדי ש-core ו-frontend ייטענו גם כש-st
     sys.path.insert(0, ROOT)
 
 from frontend import api_client as api  # noqa: E402
-from frontend.ui import accessibility, advice_tabs, ai_tab, build_basket, components, home, navigation, results  # noqa: E402
+from frontend.ui import accessibility, advice_tabs, ai_tab, build_basket, components, home, navigation, results, savings  # noqa: E402
 
 st.set_page_config(page_title="SmartBasket AI", page_icon="🧺", layout="wide")
 components.inject_css()
@@ -39,6 +39,7 @@ try:
     with tab_tax:
         advice_tabs.render_tax()
     with tab_ai:
+        savings.render(basket, errors)
         ai_tab.render()
     with tab_access:
         accessibility.render()
