@@ -7,6 +7,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, SecretStr
 
 from core.models import CASH, CREDIT, TAG_ENTERED, UNIT_PIECE, Basket, BasketItem, PaymentTerms
+from core.spoilage import MAX_RECORDS
 
 Method = Literal["cash", "credit"]
 assert (CASH, CREDIT) == ("cash", "credit")
@@ -37,6 +38,16 @@ class BasketIn(BaseModel):
 
     def to_basket(self) -> Basket:
         return Basket([BasketItem(**i.model_dump()) for i in self.items], PaymentTerms(**self.terms.model_dump()))
+
+
+class SpoilageRecordIn(BaseModel):
+    purchased: Optional[Decimal] = None
+    discarded: Optional[Decimal] = None
+    unit: str = UNIT_PIECE  # יחידה לא מוכרת נתפסת ב-validate_records, עם הודעה בעברית
+
+
+class SpoilageEstimateIn(BaseModel):
+    records: list[SpoilageRecordIn] = Field(default_factory=list, max_length=MAX_RECORDS)
 
 
 class ScenarioIn(BaseModel):
