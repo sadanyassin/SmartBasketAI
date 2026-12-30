@@ -11,15 +11,20 @@ from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
+from backend import auth
 from backend.ai.fallback import rule_based_explanation
 from backend.ai.llm_client import LLMUnavailable, explain
 from backend.ai.payload import ALLOWED_KEYS, build_payload
-from backend.schemas import BasketIn, ExplainIn, RankIn, SaveBasketIn, ScenarioIn, TaxIn
+from backend.schemas import (BasketIn, ExplainIn, RankIn, SaveBasketIn, ScenarioIn, SignInIn, SignUpIn,
+                             TaxIn, UpdateBasketIn)
 from core import advice, storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
-from core.calculations import BasketResult, compute
+from core.calculations import BasketResult, LineTotal, compute, line_totals
 from core.catalog import load_catalog
 from core.scenarios import compare, make_alternative
 from core.validation import validate_basket
@@ -52,11 +57,52 @@ def _storage(action):
         return action()
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
+    except storage.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
     except storage.StorageError as e:
         raise HTTPException(503, str(e)) from e
 
 
-def _result(r: BasketResult) -> dict:
+def _auth_config() -> tuple[str, str] | None:
+    """(כתובת Neon Auth, ה-Origin שנשלח אליו). ‏None = ההתחברות לא מוגדרת, ואז השמירה כבויה."""
+    base = _secret("NEON_AUTH_BASE_URL")
+    return (base, _secret("NEON_AUTH_ORIGIN") or "http://localhost:8000") if base else None
+
+
+def _auth(action):
+    """מריץ פעולה מול Neon Auth, עם הכתובת המוגדרת."""
+    config = _auth_config()
+    if config is None:
+        raise HTTPException(503, "ההתחברות לא מוגדרת בשרת.")
+    try:
+        return action(*config)
+    except auth.AuthError as e:
+        raise HTTPException(e.status, str(e)) from e
+
+
+def _token(authorization: str | None = Header(None)) -> str:
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(401, "צריך להתחבר כדי לבצע את הפעולה.")
+    return token.strip()
+
+
+def _current_user(token: str = Depends(_token)) -> dict:
+    """רץ בכל בקשה מוגנת: הזהות נקבעת רק לפי מה ש-Neon מחזיר, ולא לפי שום דבר שהלקוח שלח."""
+    user = _auth(lambda base, origin: auth.get_user(base, origin, token))
+    if user is None:
+        raise HTTPException(401, "ההתחברות פגה. צריך להתחבר מחדש.")
+    return user
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid_request(request: Request, error: RequestValidationError):
+    if request.url.path.startswith("/auth"):  # ברירת המחדל מחזירה את הקלט, וכאן יש בו סיסמה
+        return JSONResponse({"detail": "הבקשה אינה תקינה."}, status_code=422)
+    return await request_validation_exception_handler(request, error)
+
+
+def _result(r: BasketResult | LineTotal) -> dict:
     return {k: str(v) if isinstance(v, Decimal) else v for k, v in asdict(r).items()}
 
 
@@ -85,6 +131,13 @@ def validate(basket: BasketIn) -> dict:
 @app.post("/calculate")
 def calculate(basket: BasketIn) -> dict:
     return _result(_compute(basket.to_basket()))
+
+
+@app.post("/lines")
+def lines(basket: BasketIn) -> dict:
+    """סכום לכל מוצר וסה"כ. לא דורש סל תקין: בשורה שחסר בה נתון הסכום הוא null."""
+    items, total = line_totals(basket.to_basket().items)
+    return {"lines": [_result(line) for line in items], "total": _result(total)}
 
 
 @app.post("/scenario")
@@ -136,22 +189,65 @@ def tax_tips(body: TaxIn) -> dict:
 
 @app.get("/storage")
 def storage_status() -> dict:
-    return {"enabled": _database_url() is not None}
+    return {"enabled": _database_url() is not None and _auth_config() is not None}
 
 
+def _signed_in(result: tuple[str, dict]) -> dict:
+    token, user = result
+    return {"token": token, "user": {"email": user["email"], "name": user["name"]}}
+
+
+@app.post("/auth/sign-up")
+def sign_up(body: SignUpIn) -> dict:
+    return _signed_in(_auth(lambda base, origin: auth.sign_up(
+        base, origin, body.name, body.email, body.password.get_secret_value())))
+
+
+@app.post("/auth/sign-in")
+def sign_in(body: SignInIn) -> dict:
+    return _signed_in(_auth(lambda base, origin: auth.sign_in(
+        base, origin, body.email, body.password.get_secret_value())))
+
+
+@app.post("/auth/sign-out")
+def sign_out(token: str = Depends(_token)) -> dict:
+    _auth(lambda base, origin: auth.sign_out(base, origin, token))
+    return {"ok": True}
+
+
+@app.get("/auth/me")
+def me(user: dict = Depends(_current_user)) -> dict:
+    return {"email": user["email"], "name": user["name"]}
+
+
+# כל פעולה על סלים דורשת משתמש מחובר, ומסוננת לפי המזהה שלו
 @app.get("/baskets")
-def baskets_list() -> list:
-    return _storage(lambda: storage.list_baskets(_database_url()))
+def baskets_list(user: dict = Depends(_current_user)) -> list:
+    return _storage(lambda: storage.list_baskets(_database_url(), user["id"]))
 
 
 @app.post("/baskets")
-def baskets_save(body: SaveBasketIn) -> dict:
-    return {"id": _storage(lambda: storage.save_basket(_database_url(), body.name, body.data.model_dump(mode="json")))}
+def baskets_save(body: SaveBasketIn, user: dict = Depends(_current_user)) -> dict:
+    return {"id": _storage(lambda: storage.save_basket(_database_url(), user["id"], body.name,
+                                                       body.data.model_dump(mode="json", exclude_unset=True)))}
 
 
 @app.get("/baskets/{basket_id}")
-def baskets_load(basket_id: int) -> dict:
-    return _storage(lambda: storage.load_basket(_database_url(), basket_id))
+def baskets_load(basket_id: int, user: dict = Depends(_current_user)) -> dict:
+    return _storage(lambda: storage.load_basket(_database_url(), user["id"], basket_id))
+
+
+@app.put("/baskets/{basket_id}")
+def baskets_update(basket_id: int, body: UpdateBasketIn, user: dict = Depends(_current_user)) -> dict:
+    _storage(lambda: storage.update_basket(_database_url(), user["id"], basket_id, body.name,
+                                           body.data.model_dump(mode="json", exclude_unset=True)))
+    return {"id": basket_id}
+
+
+@app.delete("/baskets/{basket_id}")
+def baskets_delete(basket_id: int, user: dict = Depends(_current_user)) -> dict:
+    _storage(lambda: storage.delete_basket(_database_url(), user["id"], basket_id))
+    return {"ok": True}
 
 
 @app.post("/explain")

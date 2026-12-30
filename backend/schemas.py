@@ -4,9 +4,9 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
-from core.models import CASH, CREDIT, TAG_ENTERED, Basket, BasketItem, PaymentTerms
+from core.models import CASH, CREDIT, TAG_ENTERED, UNIT_PIECE, Basket, BasketItem, PaymentTerms
 
 Method = Literal["cash", "credit"]
 assert (CASH, CREDIT) == ("cash", "credit")
@@ -21,6 +21,7 @@ class ItemIn(BaseModel):
     buy_tag: str = TAG_ENTERED
     sell_tag: str = TAG_ENTERED
     spoilage_tag: str = TAG_ENTERED
+    unit: str = UNIT_PIECE  # יחידה לא מוכרת נתפסת ב-validate_basket, עם הודעה בעברית
 
 
 class TermsIn(BaseModel):
@@ -68,12 +69,26 @@ class RankIn(TaxIn):
 class SavedData(BaseModel):
     rows: list[dict]
     payment: dict
-    quotes: dict[str, QuoteIn] = Field(default_factory=dict)  # רק אם המשתמש בחר לשמור גם אותן
+    quotes: dict[str, QuoteIn] = Field(default_factory=dict)  # הצעות הספקים של הסל
 
 
 class SaveBasketIn(BaseModel):
     name: str = ""
     data: SavedData
+
+
+class UpdateBasketIn(BaseModel):
+    name: str = ""  # ריק = השם הקיים נשאר
+    data: SavedData
+
+
+class SignInIn(BaseModel):
+    email: str = ""
+    password: SecretStr = SecretStr("")  # SecretStr לא מודפס ביומן או בשגיאות
+
+
+class SignUpIn(SignInIn):
+    name: str = ""
 
 
 class ExplainIn(BaseModel):

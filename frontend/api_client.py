@@ -12,7 +12,7 @@ from typing import Optional
 import httpx
 import pandas as pd
 
-from core.calculations import BasketResult
+from core.calculations import BasketResult, LineTotal
 from core.models import Basket
 
 DEFAULT_URL = "http://127.0.0.1:8000"
@@ -29,6 +29,10 @@ class BackendError(Exception):
     """ה-Backend לא זמין או דחה את הבקשה. ההודעה בעברית ומוצגת למשתמש."""
 
 
+class AuthRequired(BackendError):
+    """אין חיבור תקף: צריך להתחבר (מחדש)."""
+
+
 def _http_client() -> httpx.Client:
     global _client
     if _client is None:
@@ -37,11 +41,15 @@ def _http_client() -> httpx.Client:
     return _client
 
 
-def _call(method: str, path: str, **kwargs):
+def _call(method: str, path: str, token: Optional[str] = None, **kwargs):
+    # האסימון נשלח בכל בקשה בנפרד: הלקוח משותף לכל המשתמשים, ולכן אסור לשמור אותו עליו
+    if token:
+        kwargs["headers"] = {"Authorization": f"Bearer {token}"}
     try:
         response = _http_client().request(method, path, **kwargs)
-        if response.status_code in (400, 503) and path.startswith("/baskets"):
-            raise BackendError(response.json()["detail"])  # הודעה בעברית משכבת השמירה
+        if path.startswith(("/baskets", "/auth")) and response.status_code in (400, 401, 404, 429, 503):
+            error = AuthRequired if response.status_code == 401 and token else BackendError
+            raise error(response.json()["detail"])  # הודעה בעברית מה-Backend
         if response.status_code >= 400:
             raise BackendError(UNAVAILABLE)
         return response.json()
@@ -84,6 +92,15 @@ def calculate(basket: Basket) -> BasketResult:
     return _result(_call("POST", "/calculate", json=_basket(basket)))
 
 
+def lines(basket: Basket) -> tuple[list[LineTotal], LineTotal]:
+    """הסכום של כל מוצר והסה"כ. None = חסר נתון בשורה."""
+    def line(data: dict) -> LineTotal:
+        return LineTotal(**{k: None if v is None else Decimal(v) for k, v in data.items()})
+
+    data = _call("POST", "/lines", json=_basket(basket))
+    return [line(x) for x in data["lines"]], line(data["total"])
+
+
 def scenario(basket: Basket, price_change_pct, buy_change_pct, spoilage_overrides: Optional[dict],
              method: Optional[str], change_tested: str):
     """מחזיר (בסיס, חלופה, הפרשים, המידע להסבר ה-AI)."""
@@ -120,16 +137,40 @@ def storage_enabled() -> bool:
     return _call("GET", "/storage")["enabled"]
 
 
-def save_basket(name: str, data: dict) -> int:
-    return _call("POST", "/baskets", json={"name": name, "data": data}, timeout=STORAGE_TIMEOUT_SECONDS)["id"]
+def sign_up(name: str, email: str, password: str) -> dict:
+    return _call("POST", "/auth/sign-up", json={"name": name, "email": email, "password": password},
+                 timeout=STORAGE_TIMEOUT_SECONDS)
 
 
-def list_baskets() -> list[tuple[int, str]]:
-    return [tuple(row) for row in _call("GET", "/baskets", timeout=STORAGE_TIMEOUT_SECONDS)]
+def sign_in(email: str, password: str) -> dict:
+    return _call("POST", "/auth/sign-in", json={"email": email, "password": password},
+                 timeout=STORAGE_TIMEOUT_SECONDS)
 
 
-def load_basket(basket_id: int) -> dict:
-    return _call("GET", f"/baskets/{int(basket_id)}", timeout=STORAGE_TIMEOUT_SECONDS)
+def sign_out(token: str) -> None:
+    _call("POST", "/auth/sign-out", token=token, timeout=STORAGE_TIMEOUT_SECONDS)
+
+
+def save_basket(token: str, name: str, data: dict) -> int:
+    return _call("POST", "/baskets", token=token, json={"name": name, "data": data},
+                 timeout=STORAGE_TIMEOUT_SECONDS)["id"]
+
+
+def list_baskets(token: str) -> list[tuple[int, str]]:
+    return [tuple(row) for row in _call("GET", "/baskets", token=token, timeout=STORAGE_TIMEOUT_SECONDS)]
+
+
+def load_basket(token: str, basket_id: int) -> dict:
+    return _call("GET", f"/baskets/{int(basket_id)}", token=token, timeout=STORAGE_TIMEOUT_SECONDS)
+
+
+def update_basket(token: str, basket_id: int, name: str, data: dict) -> None:
+    _call("PUT", f"/baskets/{int(basket_id)}", token=token, json={"name": name, "data": data},
+          timeout=STORAGE_TIMEOUT_SECONDS)
+
+
+def delete_basket(token: str, basket_id: int) -> None:
+    _call("DELETE", f"/baskets/{int(basket_id)}", token=token, timeout=STORAGE_TIMEOUT_SECONDS)
 
 
 def explain(payload: dict) -> dict:

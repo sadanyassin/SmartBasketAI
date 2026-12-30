@@ -7,6 +7,7 @@ import httpx
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from backend import auth
 from core import storage
 from core.advice import Quote, rank_suppliers
 from core.calculations import compute, round2
@@ -14,6 +15,7 @@ from core.catalog import load_catalog
 from core.models import CASH, Basket, PaymentTerms
 from core.scenarios import make_alternative
 from frontend import api_client as api
+from tests import fakes
 from tests.helpers import CREDIT_TERMS, item, stitch_basket
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -124,19 +126,30 @@ def test_basket_name_limit_matches_the_storage_layer():
 
 def test_database_address_stays_in_the_backend(monkeypatch, backend_in_process):
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:secret-value@127.0.0.1:1/db")
+    monkeypatch.setenv("NEON_AUTH_BASE_URL", fakes.BASE_URL)
+    neon = fakes.FakeNeon()
+    monkeypatch.setattr(auth, "_http", neon.client)
+    token = api.sign_up("בודקת", "a@example.com", "password-a-1")["token"]
     assert api.storage_enabled() is True
-    response = backend_in_process.get("/baskets")
+    response = backend_in_process.get("/baskets", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 503 and "secret-value" not in response.text
     with pytest.raises(api.BackendError, match="אין תקשורת"):
-        api.list_baskets()
+        api.list_baskets(token)
 
 
 def test_storage_is_off_without_an_address():
     assert api.storage_enabled() is False
-    with pytest.raises(api.BackendError, match="אין חיבור"):
-        api.list_baskets()
+    with pytest.raises(api.BackendError, match="לא מוגדרת"):
+        api.list_baskets("x" * 32)
 
 
-def test_saved_basket_without_rows_is_rejected(backend_in_process):
-    response = backend_in_process.post("/baskets", json={"name": "x", "data": {"payment": {}}})
+def test_saving_stays_off_when_only_the_database_is_configured(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:p@127.0.0.1:1/db")
+    assert api.storage_enabled() is False  # בלי התחברות אין שמירה, כדי שסלים לא ייחשפו
+
+
+def test_saved_basket_without_rows_is_rejected(backend_in_process, accounts):
+    token = api.sign_up("בודקת", "a@example.com", "password-a-1")["token"]
+    response = backend_in_process.post("/baskets", json={"name": "x", "data": {"payment": {}}},
+                                       headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 422

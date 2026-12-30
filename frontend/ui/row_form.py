@@ -8,8 +8,8 @@ import pandas as pd
 import streamlit as st
 
 from core.basket_io import (COL_BUY, COL_BUY_TAG, COL_CAT, COL_NAME, COL_QTY, COL_SELL, COL_SELL_TAG,
-                            COL_SPOIL, COL_SPOIL_TAG, COLUMNS, empty_basket_df)
-from core.models import ALL_TAGS, TAG_ENTERED
+                            COL_SPOIL, COL_SPOIL_TAG, COL_UNIT, COLUMNS, convert_row, empty_basket_df, normalize_df)
+from core.models import ALL_TAGS, ALL_UNITS, TAG_ENTERED, UNIT_PIECE
 
 NUMBERS = {COL_BUY: 0.1, COL_SELL: 0.1, COL_QTY: 1.0, COL_SPOIL: 1.0}  # העמודה והקפיצה בחצים
 TAGS = (COL_BUY_TAG, COL_SELL_TAG, COL_SPOIL_TAG)
@@ -25,13 +25,22 @@ def _rows() -> list[dict]:
 
 
 def _store(rows: list[dict], pick: int, message: str) -> None:
-    df = pd.DataFrame(rows, columns=COLUMNS) if rows else empty_basket_df()
-    for col in NUMBERS:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = normalize_df(pd.DataFrame(rows, columns=COLUMNS)) if rows else empty_basket_df()
     st.session_state["basket_df"] = df
     st.session_state["editor_ver"] = st.session_state.get("editor_ver", 0) + 1
     st.session_state[INDEX_KEY] = pick
     st.session_state[MSG_KEY] = (True, message)
+
+
+def _change_unit(keys: dict[str, str], shown: str, catalog: pd.DataFrame) -> None:
+    """ממיר מיד את השדות שעל המסך, כדי שמה שנשמר יהיה בדיוק מה שהמשתמש רואה."""
+    row = {col: st.session_state[key] for col, key in keys.items()}
+    row, message = convert_row(row, st.session_state[shown], row[COL_UNIT], catalog)
+    for col in (COL_BUY, COL_SELL, COL_QTY, COL_BUY_TAG, COL_SELL_TAG):
+        st.session_state[keys[col]] = row[col]
+    st.session_state[shown] = row[COL_UNIT]
+    if message:
+        st.session_state[MSG_KEY] = (True, f"{message} כדי לעדכן את הסל לוחצים על שמירת המוצר.")
 
 
 def _save(index: int, keys: dict[str, str]) -> None:
@@ -52,7 +61,7 @@ def _delete(index: int) -> None:
     _store(rows, 0, f"{name}: נמחק מהסל.")
 
 
-def render() -> None:
+def render(catalog: pd.DataFrame) -> None:
     with st.expander("עריכת הסל בשדות רגילים (מתאים למקלדת ולקורא מסך)"):
         st.caption("אותו סל כמו בטבלה. בוחרים מוצר, משנים את הערכים ולוחצים על שמירת המוצר.")
         rows = _rows()
@@ -68,13 +77,25 @@ def render() -> None:
         a, b = st.columns(2)
         a.text_input(COL_NAME, _text(row.get(COL_NAME)), key=keys[COL_NAME])
         b.text_input(COL_CAT, _text(row.get(COL_CAT)), key=keys[COL_CAT])
-        for box, (col, step) in zip(st.columns(4), NUMBERS.items()):
+        # הערכים ההתחלתיים עוברים דרך session_state, כי החלפת יחידת המידה משנה אותם
+        for col in NUMBERS:
             value = row.get(col)
-            box.number_input(col, value=None if value is None or pd.isna(value) else float(value), step=step,
-                             format="%.2f" if step == 0.1 else "%g", key=keys[col])
-        for box, col in zip(st.columns(3), TAGS):
+            st.session_state.setdefault(keys[col], None if value is None or pd.isna(value) else float(value))
+        for col in TAGS:
             tag = row.get(col)
-            box.selectbox(col, ALL_TAGS, ALL_TAGS.index(tag if tag in ALL_TAGS else TAG_ENTERED), key=keys[col])
+            st.session_state.setdefault(keys[col], tag if tag in ALL_TAGS else TAG_ENTERED)
+        unit = row.get(COL_UNIT)
+        unit = unit if unit in ALL_UNITS else UNIT_PIECE
+        shown = f"{keys[COL_UNIT]}_shown"
+        st.session_state.setdefault(shown, unit)
+
+        buy, sell, unit_box, qty, spoil = st.columns(5)
+        unit_box.selectbox(COL_UNIT, ALL_UNITS, ALL_UNITS.index(unit), key=keys[COL_UNIT], on_change=_change_unit,
+                           args=(keys, shown, catalog), help="בק\"ג ובגרם, מחירי הקנייה והמכירה הם לק\"ג")
+        for box, (col, step) in zip((buy, sell, qty, spoil), NUMBERS.items()):
+            box.number_input(col, value=None, step=step, format="%.2f" if step == 0.1 else "%g", key=keys[col])
+        for box, col in zip(st.columns(3), TAGS):
+            box.selectbox(col, ALL_TAGS, key=keys[col])
 
         save, delete, _ = st.columns([1, 1, 2])
         save.button("שמירת המוצר", key="row_form_save", on_click=_save, args=(index, keys))

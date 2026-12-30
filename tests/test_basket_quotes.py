@@ -10,7 +10,7 @@ from backend.schemas import SupplyGroup
 from core.advice import SUPPLY_GROUPS, Quote, load_suppliers, quote_saving, rank_suppliers, rank_tax_tips
 from core.calculations import round2
 from core.catalog import load_catalog
-from core.models import Basket
+from core.models import UNIT_GRAM, UNIT_KG, Basket
 from frontend import api_client as api
 from tests.helpers import CREDIT_TERMS, item, stitch_basket
 
@@ -166,26 +166,44 @@ def test_replacing_the_basket_removes_its_quotes():
     assert not at.exception and at.number_input(key="disc_shufersal").value == 0
 
 
-@pytest.mark.parametrize("include", [True, False])
-def test_quotes_are_saved_with_the_basket_only_on_request(monkeypatch, include):
-    db = {}
-    monkeypatch.setattr("backend.main._database_url", lambda: "postgresql://fake")
-    monkeypatch.setattr("core.storage.save_basket", lambda url, name, data: db.update({1: data}) or 1)
-    monkeypatch.setattr("core.storage.list_baskets", lambda url: [(1, "בדיקה")] if db else [])
-    monkeypatch.setattr("core.storage.load_basket", lambda url, basket_id: db[basket_id])
-    at = _demo()
-    at.number_input(key="disc_shufersal").set_value(10.0)
+def test_quotes_are_saved_updated_and_loaded_with_their_basket(accounts):
+    result = api.sign_up("בודקת", "a@example.com", "password-a-1")
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["auth_token"], at.session_state["auth_user"] = result["token"], result["user"]
+    at.run()
+    shufersal = SUPPLIERS["shufersal"]["name"]
+
+    def click(label):
+        next(b for b in at.button if b.label == label).click().run()
+
+    def enter(discount):
+        at.number_input(key="disc_shufersal").set_value(discount)
+        _submit(at, shufersal)
+
+    click("טעינת סל הדגמה")
     at.number_input(key="deliv_shufersal").set_value(80.0)
     at.number_input(key="order_shufersal").set_value(1000.0)
-    _submit(at, SUPPLIERS["shufersal"]["name"])
-    at.checkbox(key="save_quotes").set_value(include)
+    enter(10.0)
     at.text_input(key="save_name").input("בדיקה")
-    next(b for b in at.button if b.label == "שמירת הסל").click().run()
-    assert bool(db[1]["quotes"]) is include
-    at.number_input(key="disc_shufersal").set_value(3.0)
-    _submit(at, SUPPLIERS["shufersal"]["name"])
-    at.button(key="saved_load").click().run()
-    at.button(key="saved_load_yes").click().run()
-    assert not at.exception
-    assert at.number_input(key="disc_shufersal").value == (10 if include else 0)
-    assert at.number_input(key="deliv_shufersal").value == (80 if include else None)
+    click("שמירת הסל")
+    for saved, change in ((10, None), (7, 7.0)):
+        if change:
+            enter(change)
+            at.button(key="saved_update").click().run()
+            at.button(key="saved_update_yes").click().run()
+        enter(3.0)
+        at.button(key="saved_load").click().run()
+        at.button(key="saved_load_yes").click().run()
+        assert not at.exception
+        assert at.number_input(key="disc_shufersal").value == saved
+        assert at.number_input(key="deliv_shufersal").value == 80
+
+
+def test_grams_and_kg_get_the_same_saving():
+    def saving(qty, unit):
+        tomatoes = item(6, 9, qty, "0.2", "עגבניות")
+        tomatoes.unit = unit
+        return ranked(Basket([tomatoes]), {"bikurey-hasade": Quote(Dec(10), Dec(100), Dec(2000))})["bikurey-hasade"]
+
+    assert saving(500, UNIT_GRAM)["saving"] == saving("0.5", UNIT_KG)["saving"]
+    assert saving(500, UNIT_GRAM)["saving"]["goods"] == Dec("0.375")  # 6/0.8 × 0.5 × 10%
