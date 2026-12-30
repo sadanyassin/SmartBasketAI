@@ -101,6 +101,11 @@ def lines(basket: Basket) -> tuple[list[LineTotal], LineTotal]:
     return [line(x) for x in data["lines"]], line(data["total"])
 
 
+def report(basket: Basket) -> str:
+    """טקסט ה-CSV של דוח הרווחיות, כפי שה-Backend בנה אותו מאותם חישובים. סל לא תקין = BackendError."""
+    return _call("POST", "/report", json=_basket(basket))["csv"]
+
+
 def scenario(basket: Basket, price_change_pct, buy_change_pct, spoilage_overrides: Optional[dict],
              method: Optional[str], change_tested: str):
     """מחזיר (בסיס, חלופה, הפרשים, המידע להסבר ה-AI)."""
