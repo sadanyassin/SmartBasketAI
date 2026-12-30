@@ -10,8 +10,15 @@ python -m venv .venv
 ```
 
 ## הרצה
+האפליקציה מורכבת משני חלקים שרצים במקביל, בשני חלונות טרמינל, מתוך תיקיית הפרויקט.
+
+חלון 1, ה-Backend (חישובים ו-AI):
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
+```
+חלון 2, ה-Frontend (המסכים):
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run frontend/app.py
 ```
 הדפדפן ייפתח בכתובת http://localhost:8501 (אם לא, פתחו אותה ידנית).
 
@@ -32,4 +39,6 @@ python -m venv .venv
 - המשקלים והברקודים של מוצרי ההדגמה מדומים.
 
 ## מבנה
-`core/` חישובים ובדיקות קלט · `ai/` רכיב ההסבר · `ui/` לשוניות · `data/` קטלוג הדגמה · `tests/` בדיקות
+`core/` חישובים ובדיקות קלט · `backend/` שרת FastAPI ורכיב ההסבר (`backend/ai/`) · `frontend/` מסכי Streamlit (`frontend/ui/`) · `data/` קטלוג הדגמה · `tests/` בדיקות
+
+ה-Frontend לא מחשב בעצמו: הוא שולח את הסל ל-Backend (`BACKEND_URL`, ברירת מחדל `http://127.0.0.1:8000`).

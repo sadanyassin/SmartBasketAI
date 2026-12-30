@@ -8,12 +8,12 @@ The MVP is built (Streamlit app, calculations, validation, scenarios, AI explana
 
 ### Commands (Windows, PowerShell; Python 3.12 in `.venv`)
 - Setup once: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
-- Run the app: `.\.venv\Scripts\python.exe -m streamlit run app.py` (opens http://localhost:8501)
+- Run the app (two terminals, from the repo root): backend `.\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000`, then frontend `.\.venv\Scripts\python.exe -m streamlit run frontend/app.py` (opens http://localhost:8501)
 - Run tests: `.\.venv\Scripts\python.exe -m pytest -q`
 - AI key: `ANTHROPIC_API_KEY` in `.streamlit/secrets.toml` (git-ignored; copy from `secrets.toml.example`) or as an environment variable. Never commit a key.
 
 ### Layout
-`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog) · `ai/` (payload, prompt, llm_client, fallback) · `ui/` (one module per tab) · `data/demo_catalog.csv` · `tests/`. The AI provider in `ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
+`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog) · `backend/` FastAPI API (`main.py`, `schemas.py`, `ai/`) · `frontend/` Streamlit (`app.py`, `api_client.py`, `ui/` one module per tab) · `data/demo_catalog.csv` · `tests/`. The frontend only displays: it gets every calculation from the backend (`BACKEND_URL`, default `http://127.0.0.1:8000`), and a test enforces this. The AI provider in `backend/ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
 
 The source of truth is the product spec (Hebrew, v2.0) that the team supplied. This file condenses the parts that constrain the code.
 
@@ -87,9 +87,9 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 **Out (needs approval):** saving baskets over time, multi-basket comparison, report export, advanced sensitivity analysis, smart recommendations, POS/real-time sales, inventory, payments processing, ordering from suppliers, customers, accounting, demand forecasting, "optimal pricing". In the MVP, "optimization" means comparing scenarios only.
 
-**Added at the team's request, pending the lecturer's approval:** the "ספקים" and "תכנון מס" tabs (`core/advice.py`, `ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
+**Added at the team's request, pending the lecturer's approval:** the "ספקים" and "תכנון מס" tabs (`core/advice.py`, `frontend/ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
 - Never show a supplier discount or saving unless the user entered a real quote. The fit score is not a price claim.
 - Tax tips are general information for one tax year, never tax advice. Recheck the figures every year.
-- Every suggestion keeps its source link. Illustrations in `ui/art.py` are original SVG.
+- Every suggestion keeps its source link. Illustrations in `frontend/ui/art.py` are original SVG.
 
 **Open decisions:** which AI service to use and how to connect to it, persistence between runs, export, public hosting, extra cost types.

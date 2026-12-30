@@ -6,10 +6,10 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from ui.components import money
-from ui.home import demo_example
+from frontend.ui.components import money
+from frontend.ui.home import demo_example
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 CONFIRM_TEXT = "בניית סל חדש תמחק"
 
 

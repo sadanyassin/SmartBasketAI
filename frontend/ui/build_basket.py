@@ -11,10 +11,9 @@ from core.basket_io import (COL_BUY, COL_BUY_TAG, COL_CAT, COL_NAME, COL_QTY, CO
                             df_to_items, empty_basket_df)
 from core.barcode import ean13_svg
 from core.calculations import D, round2
-from core.catalog import load_catalog
 from core.models import ALL_TAGS, CASH, CREDIT, TAG_DEMO, Basket, PaymentTerms
-from core.validation import validate_basket
-from ui.art import img
+from frontend import api_client as api
+from frontend.ui.art import img
 
 DEMO_BASKET_NAMES = ["לחם", "חלב", "עגבניות"]
 DEMO_QTY = {"לחם": 1, "חלב": 2, "עגבניות": 2}
@@ -46,7 +45,7 @@ def _weights_and_barcodes(catalog: pd.DataFrame) -> None:
 
 
 def render() -> tuple[Basket, list[str]]:
-    catalog = load_catalog()
+    catalog = api.catalog()
     st.session_state.setdefault("basket_df", empty_basket_df())
 
     st.header("בניית סל")
@@ -109,7 +108,7 @@ def render() -> tuple[Basket, list[str]]:
     terms = PaymentTerms(method, D(rate_pct) / Decimal(100), D(fixed), terms_tag)
 
     basket = Basket(df_to_items(edited, catalog), terms)
-    errors = validate_basket(basket)
+    errors = api.validate(basket)
     if errors:
         st.warning("יש להשלים או לתקן לפני שאפשר לחשב:")
         for e in errors:
