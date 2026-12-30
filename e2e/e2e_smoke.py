@@ -183,6 +183,19 @@ def test_suppliers_discount_shows_saving(page):
     expect(suppliers.get_by_text("חיסכון משוער בסל").first).to_be_visible()
 
 
+def test_delivery_cost_is_part_of_the_saving(page):
+    load_demo(page)
+    suppliers = go(page, "ספקים")
+    for label, value in (("הנחה שקיבלתי מביכורי השדה (%)", "10"), ("הובלה להזמנה מביכורי השדה (₪)", "100"),
+                         ("סכום ההזמנה מביכורי השדה (₪)", "2000")):
+        field = suppliers.get_by_role("spinbutton", name=label)
+        field.fill(value)
+    button(suppliers, "חישוב ההצעה של ביכורי השדה").click()
+    first = suppliers.locator(".sb-tip").first
+    expect(first).to_contain_text("ביכורי השדה")
+    expect(first).to_contain_text("הובלה: -0.68 ₪")
+
+
 def test_tax_and_accessibility_tabs(page):
     tax = go(page, "תכנון מס")
     expect(tax.locator(".sb-tip")).to_have_count(6)

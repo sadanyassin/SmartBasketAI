@@ -8,6 +8,7 @@ import streamlit as st
 
 from core.basket_io import COLUMNS
 from frontend import api_client as api
+from frontend.ui import quotes
 
 PAYMENT_KEYS = ("pay_method", "rate_pct", "fixed_fee", "terms_tag")
 
@@ -35,7 +36,10 @@ def _attempt(action, success: str) -> None:
 def _on_save() -> None:
     def action():
         payment = {k: st.session_state[k] for k in PAYMENT_KEYS if k in st.session_state}
-        api.save_basket(st.session_state["save_name"], basket_to_data(st.session_state["last_edited_df"], payment))
+        data = basket_to_data(st.session_state["last_edited_df"], payment)
+        if st.session_state.get("save_quotes"):
+            data["quotes"] = quotes.stored()
+        api.save_basket(st.session_state["save_name"], data)
         st.session_state["save_name"] = ""
         _refresh()
     _attempt(action, "הסל נשמר.")
@@ -49,6 +53,7 @@ def _on_load() -> None:
         for key, value in data["payment"].items():
             if key in PAYMENT_KEYS:
                 st.session_state[key] = value
+        quotes.replace(data.get("quotes"))
     _attempt(action, "הסל נטען.")
 
 
@@ -62,13 +67,15 @@ def render() -> None:
         st.caption("אין חשבונות משתמש: כל מי שנכנס לאפליקציה רואה את הסלים השמורים. לא לשמור פרטים אישיים.")
         a, b = st.columns(2)
         a.text_input("שם הסל לשמירה", key="save_name", max_chars=api.MAX_BASKET_NAME)
+        a.checkbox("לשמור גם את הצעות הספקים שהזנתי", key="save_quotes",
+                   help="מי שייכנס לאפליקציה יוכל לראות אותן יחד עם הסל")
         a.button("שמירת הסל", on_click=_on_save)
         b.button("הצגת הסלים השמורים", on_click=_attempt, args=(_refresh, "הרשימה עודכנה."))
         saved = st.session_state.get("saved_list")
         if saved:
             picked = b.selectbox("בחירת סל שמור", saved, format_func=lambda s: s[1], key="saved_pick")
             load = GuardedAction("saved_load", "טעינת הסל שנבחר", _on_load,
-                                 f"יש כבר מוצרים בסל. טעינת \"{picked[1]}\" תחליף אותם ואת תנאי התשלום. "
+                                 f"יש כבר מוצרים בסל. טעינת \"{picked[1]}\" תחליף אותם, את תנאי התשלום ואת הצעות הספקים. "
                                  "אם הסל הנוכחי לא נשמר, אי אפשר יהיה לשחזר אותו. להמשיך?",
                                  "כן, לטעון את הסל השמור")
             with b:

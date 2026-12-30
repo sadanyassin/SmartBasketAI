@@ -37,7 +37,7 @@ try:
     with tab_suppliers:
         advice_tabs.render_suppliers(basket, errors)
     with tab_tax:
-        advice_tabs.render_tax()
+        advice_tabs.render_tax(basket, errors)
     with tab_ai:
         ai_tab.render()
     with tab_access:

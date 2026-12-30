@@ -47,14 +47,28 @@ class ScenarioIn(BaseModel):
     change_tested: str = ""
 
 
-class RankIn(BaseModel):
+class QuoteIn(BaseModel):
+    discount_pct: Decimal = Decimal("0")
+    delivery_fee: Optional[Decimal] = None
+    order_value: Optional[Decimal] = None
+
+
+SupplyGroup = Literal["יבש", "חלב-מקורר", "ירקות-פירות"]  # כמו SUPPLY_GROUPS, ובדיקה שומרת שלא ייפרדו
+
+
+class TaxIn(BaseModel):
     basket: Optional[BasketIn] = None  # None = אין סל תקין
-    discounts: dict[str, float] = Field(default_factory=dict)
+    groups: dict[str, SupplyGroup] = Field(default_factory=dict)  # סוג של מוצרים שלא בקטלוג
+
+
+class RankIn(TaxIn):
+    quotes: dict[str, QuoteIn] = Field(default_factory=dict)
 
 
 class SavedData(BaseModel):
     rows: list[dict]
     payment: dict
+    quotes: dict[str, QuoteIn] = Field(default_factory=dict)  # רק אם המשתמש בחר לשמור גם אותן
 
 
 class SaveBasketIn(BaseModel):

@@ -104,6 +104,9 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 3. The "ספקים" and "תכנון מס" tabs (`core/advice.py`, `frontend/ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
 - Never show a supplier discount or saving unless the user entered a real quote. The fit score is not a price claim.
+- Both tabs follow the current basket (requested by a team member on 2026-12-30). Supplier fit uses the share of basket cost the supplier sells. Tax scores move by team-estimated points for spoilage, a losing basket and goods cost, never as a personal tax calculation.
+- **Delivery** is charged per supplier order, so it is spread by value: `C' = C × (1 − p) × (1 + delivery / order_value)`. Without an order value nothing is computed. A blank delivery fee means unknown, and the screen says so. Today's buy price is treated as already including delivery.
+- Quotes belong to one basket (`frontend/ui/quotes.py`): replacing the basket clears them, and they are saved with it only if the user ticks the box, because saved baskets are visible to everyone.
 - Tax tips are general information for one tax year, never tax advice. Recheck the figures every year.
 - Every suggestion keeps its source link. Illustrations in `frontend/ui/art.py` are original SVG.
 
