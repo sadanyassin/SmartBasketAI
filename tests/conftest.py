@@ -15,6 +15,7 @@ def backend_in_process(monkeypatch, tmp_path):
     # בדיקות לעולם לא משתמשות במפתח AI אמיתי
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("SMARTBASKET_LLM_MODEL", raising=False)
+    monkeypatch.delenv("SMARTBASKET_LOCAL_AI", raising=False)
     limits.clear()
     # ולעולם לא נוגעות במסד נתונים אמיתי
     monkeypatch.delenv("DATABASE_URL", raising=False)

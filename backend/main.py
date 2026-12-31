@@ -285,17 +285,26 @@ def baskets_delete(basket_id: int, user: dict = Depends(_current_user)) -> dict:
     return {"ok": True}
 
 
+def _local_demo() -> bool:
+    """הסבר AI בלי התחברות, להצגה במחשב בלבד: רק עם SMARTBASKET_LOCAL_AI=1, וכשאין בכלל התחברות.
+    בענן לא מגדירים. שאר ההגנות (נתוני הדגמה, מגבלת בקשות, בדיקת התשובה) נשארות."""
+    return os.environ.get("SMARTBASKET_LOCAL_AI") == "1" and _auth_config() is None
+
+
 def _ai_text(payload: dict, authorization: str | None,
              not_allowed: str | None) -> tuple[str | None, str | None]:
     """(טקסט של המודל, None) או (None, למה אין). רק למשתמש מחובר, לנתוני הדגמה ובמגבלת בקשות."""
-    if not authorization:
+    if not authorization and _local_demo():
+        user = {"id": "local-demo"}
+    elif not authorization:
         return None, "הסבר AI זמין רק למשתמשים מחוברים."
-    try:
-        user = _current_user(_token(authorization))
-    except HTTPException as e:
-        if e.status_code == 401:  # חיבור שפג: ה-Frontend מנתק ומבקש להתחבר שוב
-            raise
-        return None, str(e.detail)
+    else:
+        try:
+            user = _current_user(_token(authorization))
+        except HTTPException as e:
+            if e.status_code == 401:  # חיבור שפג: ה-Frontend מנתק ומבקש להתחבר שוב
+                raise
+            return None, str(e.detail)
     if not_allowed:  # שום דבר לא נשלח, ולא נספרת בקשה
         return None, not_allowed
     key = _secret("GEMINI_API_KEY")

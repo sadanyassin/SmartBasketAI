@@ -88,6 +88,19 @@ def test_guest_gets_the_labelled_fallback_and_nothing_is_sent(accounts, fake_ai)
     assert fake_ai.requests == []
 
 
+def test_local_demo_mode_lets_a_guest_ask_only_about_demo_data(fake_ai, monkeypatch):
+    monkeypatch.setenv("SMARTBASKET_LOCAL_AI", "1")
+    assert api.explain(_request())["ai"] is True
+    own = stitch_basket()
+    own.items[0].buy_price += 1
+    assert api.explain(_request(own))["ai"] is False and len(fake_ai.requests) == 1
+
+
+def test_local_demo_flag_is_ignored_when_sign_in_exists(accounts, fake_ai, monkeypatch):
+    monkeypatch.setenv("SMARTBASKET_LOCAL_AI", "1")
+    assert api.explain(_request())["ai"] is False and fake_ai.requests == []
+
+
 def test_forged_token_is_rejected_and_nothing_is_sent(accounts, fake_ai):
     with pytest.raises(api.AuthRequired):
         api.explain(_request(), "x" * 64)
@@ -99,6 +112,7 @@ def test_forged_token_is_rejected_and_nothing_is_sent(accounts, fake_ai):
     ("הרווח הוא 6.3 ₪.", "מספרים"),          # עיגול של המודל הוא כבר מספר אחר
     ("העלות היא 80% מההכנסות.", "מספרים"),   # אחוז שהמודל חישב בעצמו
     ("א" * 800, "ארוכה"),
+    ("הרווח התר\u0648\u0645תי הוא 6.32 ₪.", "משובש"),
 ])
 def test_answer_that_goes_beyond_the_computed_values_is_not_shown(accounts, fake_ai, reply, reason):
     fake_ai.reply = reply
