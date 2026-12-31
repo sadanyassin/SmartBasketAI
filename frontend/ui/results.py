@@ -13,6 +13,7 @@ from core.calculations import D, round2
 from core.models import CASH, CREDIT, Basket
 from frontend import api_client as api
 from frontend.ui import components as ui
+from frontend.ui import product_profit
 from frontend.ui.build_basket import empty_state
 from frontend.ui.gauge import gauge_html
 from frontend.ui.navigation import TAB_BUILD, nav_button
@@ -89,6 +90,7 @@ def render(basket: Basket, errors: list[str]) -> None:
         for e in errors:
             st.markdown(f"- {e}")
         st.session_state.pop("scenario_payload", None)
+        product_profit.render(basket)  # מראה איזה נתון חסר, בלי סכום חלקי
         return
 
     base = api.calculate(basket)
@@ -110,6 +112,7 @@ def render(basket: Basket, errors: list[str]) -> None:
 
     _profit_breakdown(base)
     _report_download(basket)
+    product_profit.render(basket)
 
     with st.expander("פירוט המוצרים ורמת הוודאות של כל נתון"):
         rows = []
