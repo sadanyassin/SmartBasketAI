@@ -27,6 +27,7 @@ from core import advice, storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
 from core.calculations import BasketResult, LineTotal, compute, line_totals
 from core.catalog import load_catalog
+from core.product_profit import product_profit
 from core.report import build_report
 from core.scenarios import compare, describe_change, make_alternative
 from core.spoilage import SpoilageRecord, estimate_spoilage
@@ -141,6 +142,15 @@ def lines(basket: BasketIn) -> dict:
     """סכום לכל מוצר וסה"כ. לא דורש סל תקין: בשורה שחסר בה נתון הסכום הוא null."""
     items, total = line_totals(basket.to_basket().items)
     return {"lines": [_result(line) for line in items], "total": _result(total)}
+
+
+@app.post("/product-profit")
+def product_profit_endpoint(basket: BasketIn) -> dict:
+    """תרומה משוערת של כל מוצר בסל, והעמלה הקבועה בנפרד. לא דורש סל תקין: מה שחסר בו מוחזר כ-null."""
+    result = product_profit(basket.to_basket())
+    return {"lines": [_result(line) for line in result.lines], "fixed_fee": None if result.fixed_fee is None
+            else str(result.fixed_fee), "total": None if result.total is None else str(result.total),
+            "complete": result.complete}
 
 
 @app.post("/report")

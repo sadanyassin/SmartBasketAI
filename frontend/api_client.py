@@ -101,6 +101,19 @@ def lines(basket: Basket) -> tuple[list[LineTotal], LineTotal]:
     return [line(x) for x in data["lines"]], line(data["total"])
 
 
+def product_profit(basket: Basket) -> dict:
+    """תרומה משוערת לכל מוצר: {"lines": [...], "fixed_fee", "total", "complete"}. הסכומים כ-Decimal, None = חסר.
+    כל החישוב ב-Backend."""
+    def num(v):
+        return None if v is None else Decimal(v)
+
+    data = _call("POST", "/product-profit", json=_basket(basket))
+    lines = [{**x, **{k: num(x[k]) for k in ("revenue", "cost", "variable_fee", "contribution")}}
+             for x in data["lines"]]
+    return {"lines": lines, "fixed_fee": num(data["fixed_fee"]), "total": num(data["total"]),
+            "complete": data["complete"]}
+
+
 def spoilage_estimate(records: list[dict]) -> dict:
     """אומדן שיעור פחת מרישומים {purchased, discarded, unit}. מחזיר {"errors": [...], "estimate": {...} או None}.
     כל החישוב וההמרות ב-Backend; הערכים בתשובה הם מחרוזות כדי לשמור על הדיוק."""
