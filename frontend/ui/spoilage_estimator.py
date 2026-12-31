@@ -112,7 +112,8 @@ def _impact(basket: Basket, errors: list[str], item_index: int, rate: str) -> No
         st.info("כדי לראות את ההשפעה על הרווחיות צריך סל תקין. השלימו או תקנו את הסל למעלה.")
         return
     try:
-        base, alt, _, _ = api.scenario(basket, Decimal(0), Decimal(0), {item_index: Decimal(rate)}, None, "אומדן פחת")
+        request = api.scenario_request(basket, Decimal(0), Decimal(0), {item_index: Decimal(rate)}, None)
+        base, alt, _, _ = api.scenario(request)
     except api.BackendError as e:
         st.warning(f"אי אפשר להציג את ההשפעה כרגע: {e}")
         return

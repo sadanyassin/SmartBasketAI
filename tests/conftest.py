@@ -3,6 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import auth, main
+from backend.ai import limits
 from frontend import api_client
 from tests import fakes
 
@@ -12,7 +13,9 @@ def backend_in_process(monkeypatch, tmp_path):
     client = TestClient(main.app)
     monkeypatch.setattr(api_client, "_http_client", lambda: client)
     # בדיקות לעולם לא משתמשות במפתח AI אמיתי
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("SMARTBASKET_LLM_MODEL", raising=False)
+    limits.clear()
     # ולעולם לא נוגעות במסד נתונים אמיתי
     monkeypatch.delenv("DATABASE_URL", raising=False)
     # ולא בשירות ההתחברות האמיתי
@@ -28,3 +31,10 @@ def backend_in_process(monkeypatch, tmp_path):
 def accounts(monkeypatch):
     """Neon Auth ומסד נתונים בזיכרון. מחזיר (neon, store)."""
     return fakes.install(monkeypatch.setattr)
+
+
+@pytest.fixture
+def fake_ai(monkeypatch):
+    """שירות AI מדומה עם מפתח מזויף."""
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-tests")
+    return fakes.install_ai(monkeypatch.setattr)

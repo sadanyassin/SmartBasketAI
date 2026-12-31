@@ -17,17 +17,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from backend import auth
+from backend.ai import demo_only, guard, limits
 from backend.ai.fallback import rule_based_explanation
 from backend.ai.llm_client import LLMUnavailable, explain
-from backend.ai.payload import ALLOWED_KEYS, build_payload
-from backend.schemas import (BasketIn, ExplainIn, RankIn, SaveBasketIn, ScenarioIn, SignInIn, SignUpIn,
+from backend.ai.payload import build_payload
+from backend.schemas import (BasketIn, RankIn, SaveBasketIn, ScenarioIn, SignInIn, SignUpIn,
                              SpoilageEstimateIn, TaxIn, UpdateBasketIn)
 from core import advice, storage
 from core.advice import SUPPLY_GROUPS, load_suppliers, load_tax_tips, rank_suppliers, rank_tax_tips
 from core.calculations import BasketResult, LineTotal, compute, line_totals
 from core.catalog import load_catalog
 from core.report import build_report
-from core.scenarios import compare, make_alternative
+from core.scenarios import compare, describe_change, make_alternative
 from core.spoilage import SpoilageRecord, estimate_spoilage
 from core.validation import validate_basket
 
@@ -166,18 +167,26 @@ def spoilage_estimate(body: SpoilageEstimateIn) -> dict:
                                        "rate_pct": str(e.rate * 100)}}
 
 
-@app.post("/scenario")
-def scenario(body: ScenarioIn) -> dict:
+def _scenario(body: ScenarioIn) -> tuple:
+    """(בסיס, חלופה, המידע להסבר). הכול מחושב כאן, מהסל ומפרמטרי התרחיש."""
     base_basket = body.basket.to_basket()
     base = _compute(base_basket)
     alt_basket = make_alternative(base_basket, body.price_change_pct, body.spoilage_overrides,
                                   body.method, body.buy_change_pct)
     alt = _compute(alt_basket)
+    change = describe_change(base_basket, body.price_change_pct, body.buy_change_pct, body.spoilage_overrides,
+                             body.method)
+    return base, alt, build_payload(base_basket, alt_basket, base, alt, change)
+
+
+@app.post("/scenario")
+def scenario(body: ScenarioIn) -> dict:
+    base, alt, payload = _scenario(body)
     return {
         "base": _result(base),
         "alternative": _result(alt),
         "delta": {k: str(v) for k, v in compare(base, alt).items()},
-        "payload": build_payload(base_basket, alt_basket, base, alt, body.change_tested),
+        "payload": payload,
     }
 
 
@@ -276,16 +285,39 @@ def baskets_delete(basket_id: int, user: dict = Depends(_current_user)) -> dict:
     return {"ok": True}
 
 
-@app.post("/explain")
-def explain_result(body: ExplainIn) -> dict:
-    payload = body.payload
-    if set(payload) != ALLOWED_KEYS:  # רק ערכים מחושבים, בלי שדות נוספים
-        raise HTTPException(422, "מבנה הנתונים להסבר אינו תקין.")
+def _ai_text(payload: dict, authorization: str | None,
+             not_allowed: str | None) -> tuple[str | None, str | None]:
+    """(טקסט של המודל, None) או (None, למה אין). רק למשתמש מחובר, לנתוני הדגמה ובמגבלת בקשות."""
+    if not authorization:
+        return None, "הסבר AI זמין רק למשתמשים מחוברים."
     try:
-        return {"ai": True, "text": explain(payload, _secret("ANTHROPIC_API_KEY")), "error": None}
+        user = _current_user(_token(authorization))
+    except HTTPException as e:
+        if e.status_code == 401:  # חיבור שפג: ה-Frontend מנתק ומבקש להתחבר שוב
+            raise
+        return None, str(e.detail)
+    if not_allowed:  # שום דבר לא נשלח, ולא נספרת בקשה
+        return None, not_allowed
+    key = _secret("GEMINI_API_KEY")
+    if not key:  # בלי מפתח לא נספרת בקשה
+        return None, "לא הוגדר מפתח API לשירות ה-AI."
+    blocked = limits.check(user["id"])
+    if blocked:
+        return None, blocked
+    try:
+        text = explain(payload, key)
     except LLMUnavailable as e:
-        try:
-            text = rule_based_explanation(payload)
-        except (KeyError, TypeError, ValueError) as bad:
-            raise HTTPException(422, "מבנה הנתונים להסבר אינו תקין.") from bad
-        return {"ai": False, "text": text, "error": str(e)}
+        return None, str(e)
+    wrong = guard.problem(text, payload)
+    return (None, wrong) if wrong else (text, None)
+
+
+@app.post("/explain")
+def explain_result(body: ScenarioIn, authorization: str | None = Header(None)) -> dict:
+    # הלקוח שולח סל ופרמטרים, לא תוצאות: המודל מקבל רק מה שחושב כאן
+    payload = _scenario(body)[2]
+    not_allowed = demo_only.check(body.basket.to_basket(), body.method)
+    text, error = _ai_text(payload, authorization, not_allowed)
+    if text:
+        return {"ai": True, "text": text, "error": None}
+    return {"ai": False, "text": rule_based_explanation(payload), "error": error}
