@@ -1,10 +1,11 @@
 import json
 from dataclasses import replace
+from datetime import datetime
 from decimal import Decimal as Dec
 
 import pytest
 
-from backend.ai import demo_only, guard, limits, llm_client
+from backend.ai import cache, demo_only, guard, limits, llm_client
 from backend.ai.fallback import FALLBACK_LABEL, rule_based_explanation
 from backend.ai.payload import ALLOWED_KEYS, RESULT_KEYS, build_payload
 from core.basket_io import catalog_rows_to_df, df_to_items
@@ -15,6 +16,8 @@ from core.scenarios import describe_change, make_alternative
 from frontend import api_client as api
 
 from .helpers import stitch_basket
+
+REAL_CLIENT = llm_client._client  # לפני שהבדיקות מחליפות אותו בשירות מדומה
 
 
 def _payload():
@@ -121,26 +124,119 @@ def test_service_problems_fall_back_to_the_labelled_explanation(accounts, fake_a
     assert res["ai"] is False and message in res["error"] and "אומדן" in res["text"]
 
 
-def test_request_limit_per_user_stops_calls_to_the_service(accounts, fake_ai):
+def _other_request(step):
+    """בקשה שונה בכל פעם, כדי שהתשובה לא תגיע מהזיכרון."""
+    return api.scenario_request(stitch_basket(), 0, 0, {2: Dec(step) / 100}, None)
+
+
+def _limits(monkeypatch, per_minute=5, per_day=20):
+    monkeypatch.setenv("SMARTBASKET_AI_PER_MINUTE", str(per_minute))
+    monkeypatch.setenv("SMARTBASKET_AI_PER_DAY", str(per_day))
+
+
+def _at(monkeypatch, *when):
+    monkeypatch.setattr(limits, "_now", lambda: datetime(*when, tzinfo=limits.PACIFIC))
+
+
+def test_defaults_are_a_small_share_of_the_free_quota(accounts, fake_ai, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(limits, "_clock", lambda: clock[0])
+    _at(monkeypatch, 2027, 1, 1, 12)
+    token = _token()
+    assert api.explain(_other_request(1), token)["ai"] is True
+    assert api.explain(_other_request(2), token)["error"] == limits.MINUTE_LIMIT  # אחת בדקה
+    for step in (3, 4, 5):
+        clock[0] += 60
+        assert api.explain(_other_request(step), token)["ai"] is True
+    clock[0] += 60
+    blocked = api.explain(_other_request(6), token)  # ארבע ביום
+    assert blocked["ai"] is False and "היומית" in blocked["error"] and blocked["text"]
+    assert len(fake_ai.requests) == 4
+
+
+def test_request_limit_per_user_per_day(accounts, fake_ai, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(limits, "_clock", lambda: clock[0])
+    _at(monkeypatch, 2027, 1, 1, 12)
+    _limits(monkeypatch)
     first, second = _token(), _token("b@example.com")
-    for _ in range(limits.per_user.limit):
-        assert api.explain(_request(), first)["ai"] is True
-    blocked = api.explain(_request(), first)
-    assert blocked["ai"] is False and blocked["error"] == limits.USER_LIMIT and blocked["text"]
-    assert len(fake_ai.requests) == limits.per_user.limit
-    assert api.explain(_request(), second)["ai"] is True  # המגבלה היא לכל משתמש
+    for step in range(limits.PER_USER_PER_DAY):
+        clock[0] += 60
+        assert api.explain(_other_request(step), first)["ai"] is True
+    clock[0] += 60
+    assert "האישית" in api.explain(_other_request(30), first)["error"]
+    assert api.explain(_other_request(31), second)["ai"] is True  # המגבלה היא לכל משתמש
+    assert len(fake_ai.requests) == limits.PER_USER_PER_DAY + 1
 
 
-def test_total_daily_limit_covers_all_users(accounts, fake_ai, monkeypatch):
-    monkeypatch.setattr(limits.total, "limit", 1)
+def test_daily_limit_covers_all_users_and_resets_at_pacific_midnight(accounts, fake_ai, monkeypatch):
+    _limits(monkeypatch, per_day=1)
+    first, second = _token(), _token("b@example.com")
+    _at(monkeypatch, 2027, 1, 1, 23, 59)
+    assert api.explain(_other_request(1), first)["ai"] is True
+    assert "10:00" in api.explain(_other_request(2), second)["error"]
+    _at(monkeypatch, 2027, 1, 2, 0, 0)  # חצות Pacific
+    assert api.explain(_other_request(3), second)["ai"] is True
+    assert len(fake_ai.requests) == 2
+
+
+@pytest.mark.parametrize("day,expected", [((2027, 1, 1), "10:00"), ((2027, 7, 1), "10:00"), ((2027, 3, 20), "09:00")])
+def test_reset_time_in_israel_follows_both_daylight_saving_rules(day, expected):
+    assert limits.reset_time(datetime(*day, 12, tzinfo=limits.PACIFIC)) == expected
+
+
+@pytest.mark.parametrize("value,expected", [(None, 4), ("", 4), ("abc", 4), ("-1", 4), ("0", 0), ("14", 14), ("500", 20)])
+def test_a_bad_setting_never_exceeds_the_free_quota(monkeypatch, value, expected):
+    if value is not None:
+        monkeypatch.setenv("SMARTBASKET_AI_PER_DAY", value)
+    assert limits._setting("SMARTBASKET_AI_PER_DAY", limits.DEFAULT_PER_DAY, limits.QUOTA_PER_DAY) == expected
+
+
+def test_the_real_client_does_not_retry():
+    client = REAL_CLIENT("fake-key")
+    assert client.max_retries == 0 and client.timeout == llm_client.TIMEOUT_SECONDS == 60
+
+
+# --- תשובות שמורות ---
+
+def test_a_repeated_request_is_answered_from_memory_without_using_quota(accounts, fake_ai, monkeypatch):
+    _limits(monkeypatch, per_day=1)
+    first = api.explain(_request(), _token())
+    again = api.explain(_request(), _token("b@example.com"))
+    assert again == first and again["ai"] is True and len(fake_ai.requests) == 1
+
+
+def test_a_saved_answer_is_never_given_to_a_guest_or_for_other_data(accounts, fake_ai):
     assert api.explain(_request(), _token())["ai"] is True
-    assert api.explain(_request(), _token("b@example.com"))["error"] == limits.TOTAL_LIMIT
-    assert len(fake_ai.requests) == 1
+    guest = api.explain(_request())
+    assert guest["ai"] is False and "מחוברים" in guest["error"]
+    with pytest.raises(api.AuthRequired):
+        api.explain(_request(), "x" * 64)
+    own = api.explain(_request(_changed("buy_price", Dec("4.21"))), _token("b@example.com"))
+    assert own["error"] == demo_only.NOT_DEMO and len(fake_ai.requests) == 1
+
+
+def test_a_rejected_or_failed_answer_is_not_saved(accounts, fake_ai, monkeypatch):
+    _limits(monkeypatch)
+    token = _token()
+    fake_ai.reply = "הרווח הוא 12.50 ₪."
+    assert api.explain(_request(), token)["ai"] is False
+    fake_ai.reply = None
+    assert api.explain(_request(), token)["ai"] is True
+    assert len(fake_ai.requests) == 2
+
+
+def test_memory_is_bounded_and_separate_per_model(monkeypatch):
+    monkeypatch.setattr(cache, "MAX_ENTRIES", 2)
+    for n in (1, 2, 3):
+        cache.put({"n": n}, "m", str(n))
+    assert cache.get({"n": 1}, "m") is None and cache.get({"n": 3}, "m") == "3"
+    assert cache.get({"n": 3}, "other-model") is None
 
 
 def test_no_key_means_no_call_and_no_quota_used(accounts, monkeypatch):
     token = _token()
-    for _ in range(limits.per_user.limit + 1):
+    for _ in range(limits.PER_USER_PER_DAY + 1):
         assert "מפתח" in api.explain(_request(), token)["error"]
 
 

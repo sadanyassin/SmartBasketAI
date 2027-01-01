@@ -11,7 +11,7 @@ from .prompt import SYSTEM_PROMPT, build_user_message
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DEFAULT_MODEL = "gemini-helium"  # אפשר להחליף עם SMARTBASKET_LLM_MODEL
 MAX_OUTPUT_TOKENS = 4000  # תקרה לבקשה אחת. כוללת את החשיבה של המודל, ולכן גדולה בהרבה מ-3 משפטים
-TIMEOUT_SECONDS = 40.0  # עם ניסיון חוזר אחד: פחות מההמתנה של ה-Frontend
+TIMEOUT_SECONDS = 60.0  # ניסיון אחד בלבד, פחות מההמתנה של ה-Frontend
 
 
 class LLMUnavailable(Exception):
@@ -22,7 +22,11 @@ def _client(api_key: str):
     """בנפרד, כדי שהבדיקות יחליפו את הרשת בשירות מדומה."""
     from openai import OpenAI
 
-    return OpenAI(api_key=api_key, base_url=BASE_URL, timeout=TIMEOUT_SECONDS, max_retries=1)
+    return OpenAI(api_key=api_key, base_url=BASE_URL, timeout=TIMEOUT_SECONDS, max_retries=0)  # בקשה באפליקציה = קריאה אחת מהמכסה
+
+
+def model_name() -> str:
+    return os.environ.get("SMARTBASKET_LLM_MODEL", DEFAULT_MODEL)
 
 
 def explain(payload: dict, api_key: str | None = None) -> str:
@@ -36,7 +40,7 @@ def explain(payload: dict, api_key: str | None = None) -> str:
 
     try:
         response = _client(api_key).chat.completions.create(
-            model=os.environ.get("SMARTBASKET_LLM_MODEL", DEFAULT_MODEL),
+            model=model_name(),
             messages=[{"role": "system", "content": SYSTEM_PROMPT},
                       {"role": "user", "content": build_user_message(payload)}],
             reasoning_effort="low",
