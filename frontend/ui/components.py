@@ -9,7 +9,7 @@ from typing import Optional
 import streamlit as st
 
 from core.calculations import round2
-from core.models import TAG_DEMO, TAG_ENTERED, TAG_ESTIMATE
+from core.models import TAG_DEMO, TAG_ENTERED, TAG_ESTIMATE, WEIGHT_UNITS
 
 PRIMARY = "#2c6a53"
 LOSS = "#a83836"
@@ -65,6 +65,11 @@ def set_page_language() -> None:
 
 def money(x: Decimal) -> str:
     return f"{round2(x):,.2f} ₪"
+
+
+def price_basis(unit: str) -> str:
+    """ליד מחיר: למה הוא מתייחס. גם כשהכמות בגרם, המחיר הוא לק"ג."""
+    return 'לק"ג' if unit in WEIGHT_UNITS else "ליחידה"
 
 
 def signed_money(x: Decimal) -> str:

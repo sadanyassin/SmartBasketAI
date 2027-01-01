@@ -5,9 +5,9 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 from core.basket_io import COL_BUY, COL_NAME, COL_QTY, COLUMNS
-from ui.components import CSS
+from frontend.ui.components import CSS
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 
 
 def _app(demo=True):

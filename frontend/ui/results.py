@@ -8,14 +8,14 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from ai.payload import build_payload
-from core.calculations import D, compute, round2
+from core.basket_io import format_qty
+from core.calculations import D, round2
 from core.models import CASH, CREDIT, Basket
-from core.scenarios import compare, make_alternative
-from ui import components as ui
-from ui.build_basket import empty_state
-from ui.gauge import gauge_html
-from ui.navigation import TAB_BUILD, nav_button
+from frontend import api_client as api
+from frontend.ui import components as ui
+from frontend.ui.build_basket import empty_state
+from frontend.ui.gauge import gauge_html
+from frontend.ui.navigation import TAB_BUILD, nav_button
 
 
 def _pct(x: Optional[Decimal]) -> str:
@@ -42,6 +42,22 @@ def _profit_breakdown(base) -> None:
         "הסכומים מעוגלים להצגה, ולכן ייתכן הפרש של אגורה בסיכום. "
         "הרווח התרומתי אינו כולל שכירות, שכר ומסים."
     )
+
+
+REPORT_NOTE = ("קובץ CSV שנפתח באקסל, עם הסל והסכומים שמופיעים כאן. הרווח התרומתי המשוער אינו רווח נקי. "
+               "הקובץ יורד למחשב שלכם בלבד ואינו נשמר באפליקציה.")
+
+
+def _report_download(basket: Basket) -> None:
+    """כפתור הורדת הדוח. הטקסט נבנה ב-Backend; כאן רק מקודדים אותו ל-UTF-8 עם BOM, כדי שאקסל יציג עברית."""
+    try:
+        data = api.report(basket).encode("utf-8-sig")
+    except api.BackendError as e:
+        st.warning(f"אי אפשר להפיק דוח כרגע: {e}")
+        return
+    st.download_button("הורדת דוח רווחיות", data, file_name="smartbasket-profitability-report.csv",
+                       mime="text/csv", key="download_report")
+    st.caption(REPORT_NOTE)
 
 
 def _profit_words(x: Decimal) -> str:
@@ -75,7 +91,7 @@ def render(basket: Basket, errors: list[str]) -> None:
         st.session_state.pop("scenario_payload", None)
         return
 
-    base = compute(basket)
+    base = api.calculate(basket)
 
     st.subheader("תרחיש בסיס")
     st.markdown(gauge_html(base, "תרחיש בסיס"), unsafe_allow_html=True)
@@ -93,15 +109,16 @@ def render(basket: Basket, errors: list[str]) -> None:
     c[2].markdown(ui.card("עמלת אשראי", ui.money(base.fee), fee_sub), unsafe_allow_html=True)
 
     _profit_breakdown(base)
+    _report_download(basket)
 
     with st.expander("פירוט המוצרים ורמת הוודאות של כל נתון"):
         rows = []
         for it in basket.items:
             rows.append({
                 "מוצר": it.name,
-                "מחיר קנייה": f"{round2(it.buy_price)} ({it.buy_tag})",
-                "מחיר מכירה": f"{round2(it.sell_price)} ({it.sell_tag})",
-                "כמות": int(it.qty),
+                "מחיר קנייה": f"{round2(it.buy_price)} {ui.price_basis(it.unit)} ({it.buy_tag})",
+                "מחיר מכירה": f"{round2(it.sell_price)} {ui.price_basis(it.unit)} ({it.sell_tag})",
+                "כמות": format_qty(it.qty, it.unit),
                 "פחת": f"{round2(it.spoilage * 100)}% ({it.spoilage_tag})",
             })
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
@@ -123,24 +140,11 @@ def render(basket: Basket, errors: list[str]) -> None:
     alt_method = CREDIT if alt_label == "אשראי" else CASH
 
     overrides = {idx: D(new_pct) / Decimal(100)} if abs(new_pct - cur_pct) > 1e-9 else None
-    alt_basket = make_alternative(basket, D(price_change), overrides, alt_method, D(buy_change))
-    alt = compute(alt_basket)
-
-    changes = []
-    if price_change:
-        changes.append(f"שינוי מחירי מכירה ב-{price_change:+d}%")
-    if buy_change:
-        changes.append(f"שינוי מחירי הקנייה מהספקים ב-{buy_change:+d}%")
-    if overrides:
-        changes.append(f"פחת {item.name} מ-{cur_pct:g}% ל-{new_pct:g}% (הנחת סימולציה)")
-    if alt_method != basket.terms.method:
-        changes.append(f"אמצעי תשלום: {'אשראי' if alt_method == CREDIT else 'מזומן'} במקום "
-                       f"{'אשראי' if basket.terms.method == CREDIT else 'מזומן'}")
-    change_text = "; ".join(changes) if changes else "לא נבדק שינוי (התרחיש החלופי זהה לבסיס)"
-    st.write(f"**מה נבדק:** {change_text}")
+    request = api.scenario_request(basket, price_change, buy_change, overrides, alt_method)
+    _, alt, d, payload = api.scenario(request)
+    st.write(f"**מה נבדק:** {payload['change_tested']}")
     st.markdown(gauge_html(alt, "תרחיש חלופי"), unsafe_allow_html=True)
 
-    d = compare(base, alt)
     table = pd.DataFrame({
         "מדד": ["הכנסות", "עלות מתואמת לפחת", "עמלה", "רווח תרומתי משוער", "נקודת איזון להכנסות"],
         "בסיס": [ui.money(x) for x in (base.revenue, base.cost, base.fee, base.profit, base.break_even)],
@@ -161,4 +165,5 @@ def render(basket: Basket, errors: list[str]) -> None:
     st.plotly_chart(fig, width="stretch")
     st.markdown(chart_summary(base, alt))
 
-    st.session_state["scenario_payload"] = build_payload(basket, alt_basket, base, alt, change_text)
+    st.session_state["scenario_payload"] = payload
+    st.session_state["scenario_request"] = request

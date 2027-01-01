@@ -11,6 +11,14 @@ TAG_ESTIMATE = "הערכה"
 TAG_DEMO = "הדגמה"
 ALL_TAGS = (TAG_ENTERED, TAG_ESTIMATE, TAG_DEMO)
 
+# יחידת המידה של הכמות. בק"ג ובגרם המחיר הוא תמיד לק"ג, כמו על המדף
+UNIT_PIECE = "יחידה"
+UNIT_KG = 'ק"ג'
+UNIT_GRAM = "גרם"
+ALL_UNITS = (UNIT_PIECE, UNIT_KG, UNIT_GRAM)
+WEIGHT_UNITS = (UNIT_KG, UNIT_GRAM)
+GRAMS_IN_KG = Decimal("1000")
+
 CASH = "cash"
 CREDIT = "credit"
 
@@ -20,11 +28,17 @@ class BasketItem:
     name: str
     buy_price: Optional[Decimal]      # None = חסר
     sell_price: Optional[Decimal]     # None = חסר
-    qty: Optional[Decimal]            # יחידות נמכרות
+    qty: Optional[Decimal]            # הכמות שנמכרה, ביחידת המידה unit
     spoilage: Optional[Decimal]       # 0 <= d < 1 (שבר, לא אחוז)
     buy_tag: str = TAG_ENTERED
     sell_tag: str = TAG_ENTERED
     spoilage_tag: str = TAG_ENTERED
+    unit: str = UNIT_PIECE
+
+    @property
+    def priced_qty(self) -> Decimal:
+        """הכמות שמוכפלת במחיר: יחידות, או ק"ג (500 גרם = 0.5)."""
+        return self.qty / GRAMS_IN_KG if self.unit == UNIT_GRAM else self.qty
 
 
 @dataclass

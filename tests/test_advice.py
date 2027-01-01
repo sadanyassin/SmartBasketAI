@@ -5,14 +5,14 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from core.advice import (SUPPLY_GROUPS, load_suppliers, quote_saving, rank_suppliers, rank_tax_tips)
+from core.advice import (SUPPLY_GROUPS, Quote, load_suppliers, quote_saving, rank_suppliers, rank_tax_tips)
 from core.barcode import is_valid_ean13
 from core.calculations import compute, round2
 from core.catalog import load_catalog
 from core.scenarios import make_alternative
 from tests.helpers import item, stitch_basket
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 CATALOG = load_catalog()
 GROUPS = dict(zip(CATALOG["name"], CATALOG["supply_group"]))
 SUPPLIERS = {s["id"]: s for s in load_suppliers()["suppliers"]}
@@ -33,22 +33,22 @@ def test_default_ranking_is_by_fit_score_with_shared_places():
 def test_quote_saving_counts_only_covered_products():
     basket = stitch_basket()
     # עגבניות: עלות מתואמת 6/0.8 × 2 = 15.00, הנחה 10% = 1.50. כל הסל: K = 29.62, 10% = 2.96
-    assert round2(quote_saving(basket, SUPPLIERS["bikurey-hasade"], 10, GROUPS)) == Dec("1.50")
-    assert round2(quote_saving(basket, SUPPLIERS["shufersal"], 10, GROUPS)) == Dec("2.96")
+    assert round2(quote_saving(basket, SUPPLIERS["bikurey-hasade"], Quote(Dec(10)), GROUPS)["net"]) == Dec("1.50")
+    assert round2(quote_saving(basket, SUPPLIERS["shufersal"], Quote(Dec(10)), GROUPS)["net"]) == Dec("2.96")
     assert basket.items[2].buy_price == Dec("6.00")  # הסל המקורי לא משתנה
     with pytest.raises(ValueError):
-        quote_saving(basket, SUPPLIERS["shufersal"], 101, GROUPS)
+        quote_saving(basket, SUPPLIERS["shufersal"], Quote(Dec(101)), GROUPS)
 
 
 def test_unknown_product_counts_only_for_general_supplier():
     basket = stitch_basket()
     basket.items = [item("10", "15", 1, "0", "מוצר חדש")]
-    assert quote_saving(basket, SUPPLIERS["shufersal"], 10, GROUPS) == 0
-    assert quote_saving(basket, SUPPLIERS["rami-levy"], 10, GROUPS) == 1
+    assert quote_saving(basket, SUPPLIERS["shufersal"], Quote(Dec(10)), GROUPS)["net"] == 0
+    assert quote_saving(basket, SUPPLIERS["rami-levy"], Quote(Dec(10)), GROUPS)["net"] == 1
 
 
 def test_real_quote_moves_supplier_to_first_place():
-    rows = rank_suppliers(stitch_basket(), GROUPS, {"bikurey-hasade": 10, "shufersal": 1})
+    rows = rank_suppliers(stitch_basket(), GROUPS, {"bikurey-hasade": Quote(Dec(10)), "shufersal": Quote(Dec(1))})
     assert [r["id"] for r in rows[:2]] == ["bikurey-hasade", "shufersal"]
 
 
@@ -82,7 +82,8 @@ def test_quote_and_supplier_slider_update_the_screen():
     at = AppTest.from_file(APP, default_timeout=60).run()
     next(b for b in at.button if b.label == "טעינת סל הדגמה").click().run()
     at.number_input(key="disc_bikurey-hasade").set_value(10.0)
-    at.slider(key="sim_buy").set_value(5).run()
+    at.slider(key="sim_buy").set_value(5)
+    next(b for b in at.button if b.label == "חישוב ההצעה של ביכורי השדה").click().run()
     assert not at.exception
     first = _cards(at, "ספקים")[0]
     assert "ביכורי השדה" in first and "1.50 ₪" in first

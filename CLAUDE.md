@@ -8,14 +8,14 @@ The MVP is built (Streamlit app, calculations, validation, scenarios, AI explana
 
 ### Commands (Windows, PowerShell; Python 3.12 in `.venv`)
 - Setup once: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
-- Run the app: `.\.venv\Scripts\python.exe -m streamlit run app.py` (opens http://localhost:8501)
+- Run the app (two terminals, from the repo root): backend `.\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000`, then frontend `.\.venv\Scripts\python.exe -m streamlit run frontend/app.py` (opens http://localhost:8501)
 - Run tests: `.\.venv\Scripts\python.exe -m pytest -q`
 - Saving baskets (optional): `DATABASE_URL` in the same secrets file or as an environment variable. Without it the app works and saving is off.
 - Copy the base data to Neon after a change in `data/`: `.\.venv\Scripts\python.exe -m scripts.load_data_to_neon` (reads `DATABASE_URL` from the environment only)
-- AI key: `ANTHROPIC_API_KEY` in `.streamlit/secrets.toml` (git-ignored; copy from `secrets.toml.example`) or as an environment variable. Never commit a key.
+- AI key: `GEMINI_API_KEY` (Google Gemini free tier, no billing) in `.streamlit/secrets.toml` (git-ignored; copy from `secrets.toml.example`) or as an environment variable, for the backend only. Never commit a key.
 
 ### Layout
-`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog, storage) · `ai/` (payload, prompt, llm_client, fallback) · `ui/` (one module per tab) · `data/` (demo catalog, suppliers, tax tips) · `scripts/` · `tests/`. The AI provider in `ai/llm_client.py` is provisional (Anthropic SDK, model overridable by `SMARTBASKET_LLM_MODEL`) until the lecturer approves a service.
+`core/` business logic with no Streamlit (models, calculations in Decimal, validation, scenarios, basket_io, catalog, storage) · `backend/` FastAPI API (`main.py`, `schemas.py`, `auth.py`, `ai/`) · `frontend/` Streamlit (`app.py`, `api_client.py`, `ui/` one module per tab) · `data/` (demo catalog, suppliers, tax tips) · `scripts/` · `tests/`. The frontend only displays: it gets every calculation and every saved basket from the backend (`BACKEND_URL`, default `http://127.0.0.1:8000`), and a test enforces this. Only the backend reads `DATABASE_URL` and the AI key. The AI provider in `backend/ai/llm_client.py` is Google Gemini on the free tier (OpenAI-compatible `chat.completions`, `gemini-helium`, overridable by `SMARTBASKET_LLM_MODEL`); a team member decided on 2026-12-30 not to pay for an API. The free tier may use what is sent to improve Google products, so `backend/ai/demo_only.py` sends only baskets made of unchanged demo-catalog values. `/explain` takes the basket and scenario parameters, never computed values or free text from the client. Model answers are for signed-in users only (except a local demo: `SMARTBASKET_LOCAL_AI=1` with no sign-in configured; never set it in the cloud), rate limited (`backend/ai/limits.py`), and hidden if they contain a number that was not sent (`backend/ai/guard.py`). Tests use a fake service; never call the real one from a test.
 
 The source of truth is the product spec (Hebrew, v2.0) that the team supplied. This file condenses the parts that constrain the code.
 
@@ -45,7 +45,7 @@ Fixes were applied as Stitch edits. Files downloaded via `download_file` may sti
 
 ## Planned stack (final choice subject to the lecturer)
 
-Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. The Railway `DEVLOPMENT` environment uses Railway's own Postgres. There are no user accounts.
+Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · local CSV/JSON for demo data · Git/GitHub · an LLM through a course-approved connection. Neon (Postgres) stores saved baskets, and the demo is hosted on Railway. The backend in the Railway `dev` environment uses the Neon `development` branch (since 2026-12-30). Saving baskets requires an account (Neon Auth, email and password); the rest of the app is open to guests.
 
 ## Domain model and invariants (must hold in code)
 
@@ -54,6 +54,8 @@ Python · Streamlit (UI, screens as tabs in one app) · Pandas · Plotly · loca
 - **Spoilage** is a periodic estimate built into the cost of the units sold. Never charge it again as a separate line, because that double-counts it.
 - The **fixed credit fee F is charged once per basket**, never per item.
 - Label the result **"רווח תרומתי משוער" (estimated contribution margin)**, never net profit.
+
+- **Unit of measure** (`BasketItem.unit`): יחידה, ק"ג or גרם. For both weight units the price is **per kg**; formulas use `priced_qty` (grams / 1000), never raw `qty`. Changing the unit converts price and quantity with the mock package weight (`convert_row` in `core/basket_io.py`); a user-entered price converted this way is tagged "הערכה". Baskets saved without a unit load as יחידה.
 
 ### Formulas
 - Revenue: `R = Σ sell_price_i × qty_i`
@@ -72,7 +74,7 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 - Every input value carries a certainty tag: **"הוזן" (entered) / "הערכה" (estimate) / "הדגמה" (demo)**. Show it next to the value. Never present an estimate as fact.
 - A missing buy price means **no profit is computed for that item**. Show the gap instead of making up a number. Only demo mode may show a simulated price, and it must be marked as demo.
-- A missing sell price must be filled in before the calculation runs. Quantity must be positive. Spoilage must be in `[0, 1)`. Invalid or missing values must never pass silently into a calculation.
+- A missing sell price must be filled in before the calculation runs. Quantity must be positive, and whole when sold by unit. Spoilage must be in `[0, 1)`. Invalid or missing values must never pass silently into a calculation.
 - The example spoilage defaults by category (fresh 10%, shelf 0%) are **illustrative only**. They are not verified industry data, so label them that way.
 - The demo catalog holds 10–15 mock products.
 
@@ -83,7 +85,7 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 - Output is 2–3 Hebrew sentences. It names the main driver of the result and suggests **one** change to test (not claimed to be good in every case), and it states the limits of the estimate.
 - If the model is unavailable, show a clear message, or a rule-based explanation **visibly labeled as not AI**. Never pass rule-based text off as AI output.
 
-**Accessibility goal (decided):** the public site must fully meet Israeli Standard 5568 (WCAG 2.0 AA). Do not claim compliance until a person has checked the app with a screen reader. The labelled form in `ui/row_form.py` is the accessible alternative to the basket table: every column in the table must also have a field there.
+**Accessibility goal (decided):** the public site must fully meet Israeli Standard 5568 (WCAG 2.0 AA). Do not claim compliance until a person has checked the app with a screen reader. The labelled form in `frontend/ui/row_form.py` is the accessible alternative to the basket table: every column in the table must also have a field there.
 
 ## MVP scope
 
@@ -93,17 +95,26 @@ The target is ≥ 12 test cases, including invalid input and edge cases, all pas
 
 **Added after the MVP, approved by the lecturer (reported by the team on 2026-12-27):**
 
-1. Saving and loading baskets in Neon (`core/storage.py`, `ui/saved_baskets.py`), plus a copy of the base data (`scripts/load_data_to_neon.py`). Rules:
-- There are no user accounts, so everyone who opens the app sees every saved basket. Keep the warning on screen, and never store personal data.
-- `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. A Neon address goes over HTTPS, any other Postgres address (such as Railway) uses `psycopg`. Neon branches: `production` for the site, `development` for local work, `testing` for tests.
+1. Saving and loading baskets in Neon (`core/storage.py`, `frontend/ui/saved_baskets.py`, `/baskets` in `backend/main.py`), plus a copy of the base data (`scripts/load_data_to_neon.py`). Rules:
+- Sign-up / sign-in is Neon Auth (Managed Better Auth) through its REST API, only from the backend (`backend/auth.py`, `frontend/ui/account.py`). It needs `NEON_AUTH_BASE_URL` next to `DATABASE_URL`; without both, saving is off.
+- Every `/baskets` request verifies the session with Neon and filters by `owner_id`. Never take the owner from the client. Another user's basket answers "not found".
+- Account baskets live in `user_baskets`. Never put them in `team_baskets`: app versions without accounts list that whole table to everyone. `team_baskets` is kept, unread by the new code.
+- `DATABASE_URL` and `NEON_AUTH_BASE_URL` belong to the backend only. Remaining security limits (no email verification, no password reset, and others) are listed in `README.md`.
+- The `Origin` header is sent because Neon asks for it; it is not a protection. The backend must stay private.
+- Basket names are free text shown to their owner only; still never ask for personal data beyond the account's name and email.
+- `DATABASE_URL` holds a password. Keep it out of Git, chat and screenshots. A Neon address goes over HTTPS, any other Postgres address (such as Railway) uses `psycopg`. Neon branches: `production` for the site, `development` for local work and Railway `dev`, `testing` for tests.
+- The old Railway Postgres in `dev` is kept, not deleted. To roll back, set the `dev` backend's `DATABASE_URL` to the reference `${{Postgres.DATABASE_URL}}`; baskets saved since the switch exist only in Neon.
 - The app reads its base data from the files in `data/`. The Neon tables are a copy.
 - Loading a saved basket asks before it replaces the current one.
 
-2. A public demo site on Railway. It does not update from GitHub by itself: deploy it by hand after a merge.
+2. A public demo site on Railway. Its `production` service is connected to `main` on GitHub, so assume a merge to `main` deploys it, and coordinate first. It needs two services since the frontend/backend split. The `dev` environment is deployed by hand.
 
-3. The "ספקים" and "תכנון מס" tabs (`core/advice.py`, `ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
+3. The "ספקים" and "תכנון מס" tabs (`core/advice.py`, `frontend/ui/advice_tabs.py`, `data/suppliers.json`, `data/tax_tips.json`), a supplier price slider, and mock weights and barcodes. Rules:
 - Never show a supplier discount or saving unless the user entered a real quote. The fit score is not a price claim.
+- Both tabs follow the current basket (requested by a team member on 2026-12-30). Supplier fit uses the share of basket cost the supplier sells. Tax scores move by team-estimated points for spoilage, a losing basket and goods cost, never as a personal tax calculation.
+- **Delivery** is charged per supplier order, so it is spread by value: `C' = C × (1 − p) × (1 + delivery / order_value)`. Without an order value nothing is computed. A blank delivery fee means unknown, and the screen says so. Today's buy price is treated as already including delivery.
+- Quotes belong to one basket (`frontend/ui/quotes.py`): replacing the basket clears them, and saving a basket saves its quotes in the same account.
 - Tax tips are general information for one tax year, never tax advice. Recheck the figures every year.
-- Every suggestion keeps its source link. Illustrations in `ui/art.py` are original SVG.
+- Every suggestion keeps its source link. Illustrations in `frontend/ui/art.py` are original SVG.
 
-**Open decisions:** which AI service to use and how to connect to it, export, extra cost types, whether the public site must fully meet Israeli Standard 5568, and the accessibility contact details (still missing from the statement in the app).
+**Open decisions:** the lecturer's approval of Gemini, export, extra cost types, whether the public site must fully meet Israeli Standard 5568, and the accessibility contact details (still missing from the statement in the app).

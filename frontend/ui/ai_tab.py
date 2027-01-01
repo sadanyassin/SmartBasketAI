@@ -3,21 +3,14 @@ from __future__ import annotations
 
 import html
 import json
-import os
 
 import streamlit as st
 
-from ai.fallback import FALLBACK_LABEL, rule_based_explanation
-from ai.llm_client import LLMUnavailable, explain
-from ui.build_basket import empty_state, has_basket_items
+from frontend import api_client as api
+from frontend.ui import account
+from frontend.ui.build_basket import empty_state, has_basket_items
 
-
-def _api_key() -> str | None:
-    try:
-        key = st.secrets.get("ANTHROPIC_API_KEY")  # מ-.streamlit/secrets.toml
-    except Exception:
-        key = None
-    return key or os.environ.get("ANTHROPIC_API_KEY")
+FALLBACK_LABEL = "הסבר מבוסס כללים - לא AI"
 
 
 def _box(text: str, ai: bool) -> None:
@@ -41,18 +34,28 @@ def render() -> None:
         return
 
     st.write("ההסבר מבוסס רק על המספרים שכבר חושבו בלשונית התוצאות. המודל לא מחשב מחדש ולא מוסיף נתונים.")
+    st.caption("הסבר של מודל AI (Google Gemini, במסלול חינמי) פועל רק על נתוני ההדגמה. Google רשאית להשתמש "
+               "במה שנשלח לשיפור מוצריה, ובודקים אנושיים עשויים לקרוא אותו.")
     with st.expander("מה נשלח לשירות ה-AI?"):
-        st.caption("רק ערכים מחושבים ורשימת נתונים מסומנים כהערכה או הדגמה. אין פרטי לקוחות או פרטים אישיים.")
+        st.caption("רק ערכים מחושבים ורשימת נתונים מסומנים כהערכה או הדגמה, כולל שמות המוצרים. "
+                   "אין פרטי לקוחות או פרטים אישיים. בסל שאינו נתוני הדגמה שום דבר לא נשלח.")
         st.code(json.dumps(payload, ensure_ascii=False, indent=2), language=None)  # בלי צבעי קוד: הם בהירים מדי לקריאה
+
+    if not account.token() and api.storage_enabled():
+        st.info("הסבר של מודל AI זמין למשתמשים מחוברים. מתחברים בלשונית \"בניית סל\", באזור \"שמירה וטעינה "
+                "של סלים\". בלי חשבון מוצג הסבר מבוסס כללים, שמסומן כ\"לא AI\".")
 
     key = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     if st.button("הסבר את התוצאה", type="primary"):
         with st.spinner("מכין הסבר..."):
             try:
-                st.session_state["ai_result"] = {"key": key, "text": explain(payload, _api_key()), "ai": True}
-            except LLMUnavailable as e:
-                st.session_state["ai_result"] = {"key": key, "error": str(e),
-                                                 "text": rule_based_explanation(payload), "ai": False}
+                st.session_state["ai_result"] = {
+                    "key": key, **api.explain(st.session_state["scenario_request"], account.token())}
+            except api.AuthRequired as e:  # החיבור פג: מנתקים, והסל שעל המסך נשאר
+                account.forget()
+                st.error(str(e))
+            except api.BackendError as e:
+                st.error(str(e))
 
     res = st.session_state.get("ai_result")
     if res and res["key"] != key:

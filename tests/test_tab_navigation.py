@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from ui import navigation
-from ui.navigation import TAB_AI, TAB_BUILD, TAB_HOME, TAB_KEY, TAB_LABELS, TAB_RESULTS
+from frontend.ui import navigation
+from frontend.ui.navigation import TAB_AI, TAB_BUILD, TAB_HOME, TAB_KEY, TAB_LABELS, TAB_RESULTS
 
-APP = str(Path(__file__).resolve().parent.parent / "app.py")
+APP = str(Path(__file__).resolve().parent.parent / "frontend" / "app.py")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
@@ -40,7 +40,7 @@ def test_the_seven_tabs_keep_their_names_and_order():
 
 
 def test_tab_icons_match_the_number_of_tabs():
-    from ui.advice_tabs import TAB_ICONS
+    from frontend.ui.advice_tabs import TAB_ICONS
     assert len(TAB_ICONS) == len(TAB_LABELS)
 
 
@@ -94,12 +94,12 @@ def test_build_to_results_and_back_keeps_the_basket():
 
 def test_navigation_does_not_call_the_ai(monkeypatch):
     """ניווט לא קורא ל-AI: הפונקציה שפונה למודל נחסמת, ואם תיקרא הבדיקה נכשלת."""
-    import ui.ai_tab
+    from frontend import api_client
 
     def _forbidden(*args, **kwargs):
         raise AssertionError("הניווט קרא ל-AI")
 
-    monkeypatch.setattr(ui.ai_tab, "explain", _forbidden)
+    monkeypatch.setattr(api_client, "explain", _forbidden)
     at = _app()
     _load_demo(at)
     _click(at, "build_go_results")
