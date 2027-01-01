@@ -6,4 +6,5 @@ openai
 fastapi
 uvicorn
 httpx
+tzdata
 psycopg[binary]>=3.2,<4

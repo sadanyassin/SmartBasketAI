@@ -17,9 +17,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from backend import auth
-from backend.ai import demo_only, guard, limits
+from backend.ai import cache, demo_only, guard, limits
 from backend.ai.fallback import rule_based_explanation
-from backend.ai.llm_client import LLMUnavailable, explain
+from backend.ai.llm_client import LLMUnavailable, explain, model_name
 from backend.ai.payload import build_payload
 from backend.schemas import (BasketIn, RankIn, SaveBasketIn, ScenarioIn, SignInIn, SignUpIn,
                              SpoilageEstimateIn, TaxIn, UpdateBasketIn)
@@ -297,7 +297,7 @@ def baskets_delete(basket_id: int, user: dict = Depends(_current_user)) -> dict:
 
 def _ai_text(payload: dict, authorization: str | None,
              not_allowed: str | None) -> tuple[str | None, str | None]:
-    """(טקסט של המודל, None) או (None, למה אין). רק למשתמש מחובר, לנתוני הדגמה ובמגבלת בקשות."""
+    """(טקסט של המודל, None) או (None, למה אין). רק למשתמש מחובר, לנתוני הדגמה ובמגבלת בקשות. תשובה שמורה לא נספרת."""
     if not authorization:
         return None, "הסבר AI זמין רק למשתמשים מחוברים."
     try:
@@ -311,6 +311,9 @@ def _ai_text(payload: dict, authorization: str | None,
     key = _secret("GEMINI_API_KEY")
     if not key:  # בלי מפתח לא נספרת בקשה
         return None, "לא הוגדר מפתח API לשירות ה-AI."
+    cached = cache.get(payload, model_name())
+    if cached:  # לא פונים ל-Google, ולא נספרת בקשה
+        return cached, None
     blocked = limits.check(user["id"])
     if blocked:
         return None, blocked
@@ -319,7 +322,10 @@ def _ai_text(payload: dict, authorization: str | None,
     except LLMUnavailable as e:
         return None, str(e)
     wrong = guard.problem(text, payload)
-    return (None, wrong) if wrong else (text, None)
+    if wrong:
+        return None, wrong
+    cache.put(payload, model_name(), text)
+    return text, None
 
 
 @app.post("/explain")

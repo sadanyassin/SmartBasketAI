@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import auth, main
-from backend.ai import limits
+from backend.ai import cache, limits
 from frontend import api_client
 from tests import fakes
 
@@ -15,7 +15,10 @@ def backend_in_process(monkeypatch, tmp_path):
     # בדיקות לעולם לא משתמשות במפתח AI אמיתי
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("SMARTBASKET_LLM_MODEL", raising=False)
+    monkeypatch.delenv("SMARTBASKET_AI_PER_MINUTE", raising=False)
+    monkeypatch.delenv("SMARTBASKET_AI_PER_DAY", raising=False)
     limits.clear()
+    cache.clear()
     # ולעולם לא נוגעות במסד נתונים אמיתי
     monkeypatch.delenv("DATABASE_URL", raising=False)
     # ולא בשירות ההתחברות האמיתי

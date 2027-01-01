@@ -17,7 +17,7 @@ from core.models import Basket
 
 DEFAULT_URL = "http://127.0.0.1:8000"
 TIMEOUT_SECONDS = 15.0
-EXPLAIN_TIMEOUT_SECONDS = 90.0  # שירות ה-AI עשוי לקחת זמן (וה-Backend מנסה פעמיים)
+EXPLAIN_TIMEOUT_SECONDS = 90.0  # שירות ה-AI עשוי לקחת זמן (ה-Backend ממתין לו עד 60 שניות)
 STORAGE_TIMEOUT_SECONDS = 40.0  # שמירה פונה למסד כמה פעמים
 MAX_BASKET_NAME = 80  # כמו ב-core/storage.py, ובדיקה שומרת שלא ייפרדו
 UNAVAILABLE = "השרת של האפליקציה לא זמין כרגע. נסו לרענן את הדף בעוד רגע."
